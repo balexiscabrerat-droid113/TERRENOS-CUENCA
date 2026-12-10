@@ -1,0 +1,2277 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Análisis Estadístico y Regresión Lineal — Terrenos en Cuenca</title>
+
+  <!-- Leaflet (Mapa coroplético) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Chart.js (Gráficos estadísticos) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- Plotly.js (Superficie 3D de función de costo) -->
+  <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+
+  <!-- MathJax (Renderizado de fórmulas LaTeX) -->
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --ink: #17201c;
+      --muted: #5a6661;
+      --primary: #0d366b;
+      --accent: #2a78d6;
+      --orange: #eb6834;
+      --green: #18a37e;
+      --border: #dce2e6;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+
+    header {
+      background: linear-gradient(135deg, #0d366b 0%, #1b5299 100%);
+      color: #fff;
+      padding: 1.5rem 2rem;
+    }
+    header h1 { margin: 0 0 0.35rem; font-size: 1.55rem; }
+    header p { margin: 0; opacity: 0.9; font-size: 0.95rem; }
+
+    main {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.4rem;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+    }
+    .card h2 {
+      margin: 0 0 0.4rem;
+      font-size: 1.2rem;
+      color: var(--primary);
+      border-bottom: 2px solid #edf1f5;
+      padding-bottom: 0.45rem;
+    }
+    .card h3 { margin: 1rem 0 0.5rem; font-size: 1rem; color: var(--ink); }
+
+    .grid-filtros {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      gap: 0.25rem;
+    }
+    select, input[type="number"] {
+      padding: 0.45rem 0.6rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.9rem;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .botones-fila {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.85rem;
+      align-items: center;
+    }
+    button {
+      padding: 0.45rem 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover { background: #eef3f8; border-color: var(--accent); }
+    button.btn-primario, button.btn-activo {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .presupuesto-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 0.75rem;
+      margin: 0.9rem 0;
+    }
+    .presupuesto-kpi {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.7rem 0.85rem;
+    }
+    .presupuesto-kpi small { display: block; color: var(--muted); font-size: 0.78rem; }
+    .presupuesto-kpi b { font-size: 1.08rem; color: var(--primary); }
+
+    .conclusion {
+      margin-top: 0.9rem;
+      padding: 0.75rem 1rem;
+      background: #f1f6fc;
+      border-left: 4px solid var(--accent);
+      border-radius: 0 6px 6px 0;
+      font-size: 0.9rem;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 1.25rem;
+    }
+    @media (max-width: 540px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    #mapa {
+      height: 410px;
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .leyenda {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-top: 0.65rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .leyenda span { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .leyenda i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid #999; }
+
+    .indicadores {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 0.75rem;
+      margin: 0.75rem 0;
+    }
+    .indicadores div {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem 0.85rem;
+    }
+    .indicadores span { display: block; font-size: 0.78rem; color: var(--muted); }
+    .indicadores strong { font-size: 1.08rem; color: var(--primary); }
+
+    .tabla-wrap { overflow-x: auto; margin-top: 0.6rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+    th, td {
+      padding: 0.52rem 0.65rem;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+      white-space: nowrap;
+    }
+    th:first-child, td:first-child, th.l, td.l { text-align: left; }
+    td.wrapcol { white-space: normal; }
+    th {
+      background: #f1f5f9;
+      color: var(--primary);
+      font-weight: 700;
+    }
+    th[data-sort] { cursor: pointer; }
+    tbody tr:hover { background: #f8fafc; }
+    tbody tr.sel { background: #fff3ed; font-weight: 600; }
+    tr.tgrp td {
+      background: #e9eff6;
+      font-weight: 700;
+      color: var(--primary);
+      text-align: left;
+    }
+
+    .chart-box { position: relative; height: 310px; width: 100%; }
+    .chart-box-tall { position: relative; height: 350px; width: 100%; }
+
+    .kpis-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 0.7rem;
+      margin: 0.75rem 0;
+    }
+    .kpi {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem 0.8rem;
+    }
+    .kpi.click { cursor: pointer; }
+    .kpi.click:hover { border-color: var(--accent); background: #eef5fd; }
+    .kpi small { display: block; font-size: 0.77rem; color: var(--muted); }
+    .kpi b { font-size: 1.02rem; color: var(--primary); }
+
+    .eq-banner {
+      background: #0d366b;
+      color: #fff;
+      padding: 0.7rem 1rem;
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.95rem;
+      margin: 0.65rem 0;
+    }
+
+    .r2-bar-bg {
+      height: 12px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 0.5rem 0 0.35rem;
+    }
+    .r2-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #2a78d6, #18a37e);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    .stat-detail {
+      margin-top: 0.65rem;
+      padding: 0.75rem 0.95rem;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      font-size: 0.88rem;
+    }
+    .stat-detail.empty {
+      background: #f8fafc;
+      border-color: var(--border);
+      color: var(--muted);
+    }
+
+    .sliders-3d {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.9rem;
+      margin: 0.75rem 0;
+      padding: 0.85rem;
+      background: #f8fafc;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .sliders-3d input[type="range"] { width: 100%; }
+
+    #plot3d { width: 100%; height: 440px; }
+    #plot3dMsg { display: none; padding: 1rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Análisis Estadístico Descriptivo y Modelo de Regresión Lineal — Mercado de Terrenos (Cuenca)</h1>
+  <p>Exploración espacial por parroquia, medidas de tendencia central y dispersión, análisis de presupuesto, covarianza, regresión MCO y superficie 3D de función de costo.</p>
+</header>
+
+<main>
+  <!-- 1. FILTROS Y PRESUPUESTO -->
+  <section class="card">
+    <h2>1. Segmentación de Muestra y Asistente de Presupuesto</h2>
+    <div id="titulo-seleccion" style="font-weight:600; color:var(--accent); font-size:0.92rem;">Todas las parroquias</div>
+
+    <div class="grid-filtros">
+      <label>Parroquia
+        <select id="f-parroquia"></select>
+      </label>
+      <label>Zona
+        <select id="f-zona"></select>
+      </label>
+      <label>Topografía / Forma
+        <select id="f-forma"></select>
+      </label>
+      <label>Alcantarillado
+        <select id="f-alcantarillado"></select>
+      </label>
+      <label>Servicios básicos
+        <select id="f-servicios"></select>
+      </label>
+      <label>Valores atípicos (USD/m²)
+        <select id="f-atipicos">
+          <option value="0">Incluir todos</option>
+          <option value="1">Excluir extremos (> Q3 + 3·IQR)</option>
+        </select>
+      </label>
+    </div>
+
+    <h3>Simulador de Presupuesto (USD)</h3>
+    <div class="grid-filtros">
+      <label>Presupuesto mínimo (USD)
+        <input type="number" id="p-min" placeholder="Ej. 25000" min="0" step="1000" />
+      </label>
+      <label>Presupuesto máximo (USD)
+        <input type="number" id="p-max" placeholder="Ej. 100000" min="0" step="1000" />
+      </label>
+      <label>Aplicar filtro al tablero
+        <select id="p-aplicar">
+          <option value="1">Sí, filtrar gráficos y modelos</option>
+          <option value="0">No, solo simular límites</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="botones-fila">
+      <button type="button" id="p-rapido-50">Hasta $50.000</button>
+      <button type="button" id="p-rapido-100">Hasta $100.000</button>
+      <button type="button" id="p-rapido-200">Hasta $200.000</button>
+      <button type="button" id="p-limpiar">Quitar presupuesto</button>
+      <button type="button" id="limpiar" class="btn-primario">Restablecer todos los filtros</button>
+    </div>
+
+    <div id="presupuesto-resumen" class="presupuesto-grid"></div>
+    <div id="conc-presupuesto" class="conclusion"></div>
+  </section>
+
+  <!-- 2. MAPA COROPLÉTICO Y VARIABLES -->
+  <section class="grid-2">
+    <div class="card">
+      <h2>2. Distribución Espacial por Parroquia (Mediana USD/m²)</h2>
+      <div class="botones-fila" style="margin-top:0; margin-bottom:0.6rem;">
+        <button type="button" id="ver-cuenca">Enfocar Cuenca</button>
+        <button type="button" id="ver-santa">Ver extensión completa</button>
+      </div>
+      <div id="mapa"></div>
+      <div id="leyenda" class="leyenda"></div>
+      <div id="conc-mapa" class="conclusion"></div>
+    </div>
+
+    <div class="card">
+      <h2>3. Resumen de Variables e Indicadores Clave</h2>
+      <div id="indicadores" class="indicadores"></div>
+      <div id="conc-variables" class="conclusion"></div>
+
+      <h3>Medidas de Tendencia Central y Posición</h3>
+      <div class="tabla-wrap">
+        <table id="estadisticos"></table>
+      </div>
+      <div id="conc-tendencia" class="conclusion"></div>
+      <div id="composicion" style="font-size:0.86rem; margin-top:0.75rem;"></div>
+    </div>
+  </section>
+
+  <!-- 3. MEDIDAS DE DISPERSIÓN -->
+  <section class="card">
+    <h2>4. Medidas de Dispersión y Variabilidad Relativa</h2>
+    <div class="tabla-wrap">
+      <table id="tabla-dispersion"></table>
+    </div>
+    <div id="conc-dispersion-tabla" class="conclusion"></div>
+
+    <div class="grid-2" style="margin-top:1rem;">
+      <div>
+        <h3>Coeficiente de Variación ($CV = s / \bar{x}$)</h3>
+        <div class="chart-box"><canvas id="g-cv"></canvas></div>
+      </div>
+      <div>
+        <h3>Perfil de Cuantiles Normalizados (% respecto al Máximo)</h3>
+        <div class="chart-box"><canvas id="g-rangos"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. DISTRIBUCIÓN DE FRECUENCIAS -->
+  <section class="card">
+    <h2>5. Distribución de Frecuencias: Histograma y Polígono Comparativo</h2>
+    <div class="botones-fila">
+      <label style="flex-direction:row; align-items:center; gap:0.5rem;">Variable:
+        <select id="dist-var">
+          <option value="m2">Precio unitario (USD/m²)</option>
+          <option value="valor">Valor económico Y (USD)</option>
+          <option value="metraje">Metraje X (m²)</option>
+        </select>
+      </label>
+      <label style="flex-direction:row; align-items:center; gap:0.5rem;">Intervalos (bins):
+        <select id="dist-bins">
+          <option value="6">6 intervalos</option>
+          <option value="8" selected>8 intervalos</option>
+          <option value="10">10 intervalos</option>
+          <option value="12">12 intervalos</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="grid-2" style="margin-top:0.8rem;">
+      <div>
+        <h3>Histograma de Frecuencias Absolutas</h3>
+        <div class="chart-box"><canvas id="g-histograma"></canvas></div>
+      </div>
+      <div>
+        <h3>Polígono de Frecuencias Relativas por Parroquia</h3>
+        <small id="poly-hint" style="color:var(--muted); display:block; margin-bottom:0.3rem;"></small>
+        <div class="chart-box"><canvas id="g-poligono"></canvas></div>
+      </div>
+    </div>
+    <div id="conc-distribucion" class="conclusion"></div>
+  </section>
+
+  <!-- 5. COMPARATIVA POR PARROQUIA Y ATRIBUTOS -->
+  <section class="grid-2">
+    <div class="card">
+      <h2>6. Mediana Unitaria (USD/m²) por Parroquia</h2>
+      <div class="chart-box"><canvas id="g-parroquias"></canvas></div>
+      <div id="conc-parroquias" class="conclusion"></div>
+    </div>
+    <div class="card">
+      <h2>7. Mediana Unitaria (USD/m²) por Atributos Físicos</h2>
+      <div class="chart-box"><canvas id="g-categorias"></canvas></div>
+      <div id="conc-categorias" class="conclusion"></div>
+    </div>
+  </section>
+
+  <!-- 6. COVARIANZA, CORRELACIÓN Y DIAGRAMAS DE DISPERSIÓN -->
+  <section class="card">
+    <h2>8. Covarianza, Correlación de Pearson y Diagramas de Dispersión</h2>
+    <div id="kpis-correlacion" class="kpis-row"></div>
+    <div class="grid-2">
+      <div>
+        <h3>Dispersión Lineal: Metraje ($X$) vs. Valor ($Y$)</h3>
+        <div class="chart-box-tall"><canvas id="g-dispersion-xy"></canvas></div>
+      </div>
+      <div>
+        <h3>Dispersión Logarítmica: Metraje ($X$) vs. Precio Unitario ($\text{USD/m}^2$)</h3>
+        <div class="chart-box-tall"><canvas id="g-dispersion"></canvas></div>
+      </div>
+    </div>
+    <div id="conc-correlacion" class="conclusion"></div>
+  </section>
+
+  <!-- 7. REGRESIÓN LINEAL SIMPLE, EMC Y RESIDUOS -->
+  <section class="card">
+    <h2>9. Modelo de Regresión Lineal Simple (MCO), EMC y Análisis de Residuos</h2>
+    <div id="regEq" class="eq-banner"></div>
+    <div class="r2-bar-bg"><div id="r2fill" class="r2-bar-fill"></div></div>
+    <div id="r2label" style="font-size:0.86rem; color:var(--muted);"></div>
+
+    <div id="kpisReg" class="kpis-row"></div>
+
+    <div class="grid-2" style="margin-top:0.8rem;">
+      <div>
+        <h3>Ajuste Lineal: Observados vs. Recta MCO ($\hat{Y} = \theta_0 + \theta_1 X$)</h3>
+        <div class="chart-box-tall"><canvas id="cReg"></canvas></div>
+      </div>
+      <div>
+        <h3>Gráfico de Residuos ($e_i = Y_i - \hat{Y}_i$) vs. Valor Predicho ($\hat{Y}_i$)</h3>
+        <div class="chart-box-tall"><canvas id="cResiduos"></canvas></div>
+      </div>
+    </div>
+
+    <div id="conc-regresion" class="conclusion"></div>
+
+    <h3>Desglose de Estadísticos y Fórmulas del Modelo</h3>
+    <div id="statTabs" class="botones-fila"></div>
+    <div id="statDetail" class="stat-detail empty"></div>
+    <div class="tabla-wrap">
+      <table id="regStats"></table>
+    </div>
+  </section>
+
+  <!-- 8. REGRESIÓN COMPARATIVA POR PARROQUIA -->
+  <section class="card">
+    <h2>10. Comparación de Modelos de Regresión por Parroquia</h2>
+    <div class="grid-2">
+      <div>
+        <h3>Correlación ($R$)</h3>
+        <div class="chart-box"><canvas id="cR"></canvas></div>
+      </div>
+      <div>
+        <h3>Coeficiente de Determinación ($R^2$)</h3>
+        <div class="chart-box"><canvas id="cR2"></canvas></div>
+      </div>
+    </div>
+    <div id="conc-r-parroquias" class="conclusion"></div>
+
+    <div class="grid-2" style="margin-top:1rem;">
+      <div>
+        <h3>Intercepto ($\theta_0$) por Parroquia</h3>
+        <div class="chart-box"><canvas id="cTheta0"></canvas></div>
+      </div>
+      <div>
+        <h3>Pendiente Marginal ($\theta_1$ en USD/m²) por Parroquia</h3>
+        <div class="chart-box"><canvas id="cTheta1"></canvas></div>
+      </div>
+    </div>
+    <div id="conc-thetas-parroquias" class="conclusion"></div>
+
+    <div class="tabla-wrap" style="margin-top:1rem;">
+      <table id="regParr"></table>
+    </div>
+  </section>
+
+  <!-- 9. SUPERFICIE 3D FUNCIÓN DE COSTO -->
+  <section class="card">
+    <h2>11. Optimización por Mínimos Cuadrados: Superficie 3D de Costo $J(\theta_0, \theta_1)$</h2>
+    <div class="sliders-3d">
+      <label>Intercepto de prueba $\theta_0$: <strong id="t0Val">$0</strong>
+        <input type="range" id="rngT0" />
+      </label>
+      <label>Pendiente de prueba $\theta_1$: <strong id="t1Val">$0 / m²</strong>
+        <input type="range" id="rngT1" />
+      </label>
+      <label>Amplitud de malla ($k \cdot \text{SE}$): <strong id="kVal">4</strong>
+        <input type="range" id="rngK" min="1" max="10" step="1" value="4" />
+      </label>
+    </div>
+
+    <div class="botones-fila">
+      <button type="button" id="btnMin" class="btn-primario">Ir al mínimo global MCO</button>
+      <button type="button" id="btnIso">Vista Isométrica</button>
+      <button type="button" id="btnTop">Vista Superior (Contornos)</button>
+      <button type="button" id="btnSide">Vista Lateral</button>
+      <button type="button" id="btnContours" aria-pressed="true">Alternar curvas de nivel</button>
+    </div>
+
+    <div id="readout3d" class="kpis-row"></div>
+    <div id="plot3d"></div>
+    <div id="plot3dMsg"></div>
+
+    <div class="grid-2" style="margin-top:0.8rem;">
+      <div>
+        <h3>Corte 2D: Costo $J$ variando $\theta_0$ ($\theta_1$ fijo)</h3>
+        <div class="chart-box"><canvas id="cSlice0"></canvas></div>
+      </div>
+      <div>
+        <h3>Corte 2D: Costo $J$ variando $\theta_1$ ($\theta_0$ fijo)</h3>
+        <div class="chart-box"><canvas id="cSlice1"></canvas></div>
+      </div>
+    </div>
+    <div id="conc-costo" class="conclusion"></div>
+  </section>
+
+  <!-- 10. CONCLUSIONES GENERALES Y BASE DE DATOS -->
+  <section class="card">
+    <h2>12. Conclusiones Generales Sustentadas</h2>
+    <div id="lista-conclusiones-finales"></div>
+  </section>
+
+  <section class="card">
+    <h2>13. Registro Detallado de Terrenos Filtrados</h2>
+    <div class="tabla-wrap" style="max-height:380px;">
+      <table id="detalle"></table>
+    </div>
+  </section>
+</main>
+
+<script>
+// Base de datos representativa de terrenos en Cuenca y área de influencia (puedes ampliarla con más registros)
+const TERRENOS = [
+  { id: 1, parroquia: "San Sebastián", zona: "Urbano", forma: "Plano", alcantarillado: "Si", servicios: "Si", metraje: 240, valor: 64800, m2: 270 },
+  { id: 2, parroquia: "San Sebastián", zona: "Urbano", forma: "Plano", alcantarillado: "Si", servicios: "Si", metraje: 320, valor: 83200, m2: 260 },
+  { id: 3, parroquia: "San Sebastián", zona: "Urbano", forma: "Irregular", alcantarillado: "Si", servicios: "Si", metraje: 450, valor: 108000, m2: 240 },
+  { id: 4, parroquia: "San Sebastián", zona: "Rural", forma: "Plano", alcantarillado: "Si", servicios: "Si", metraje: 680, valor: 122400, m2: 180 },
+  { id: 5, parroquia: "San Sebastián", zona: "Rural", forma: "Irregular", alcantarillado: "No", servicios: "Si", metraje: 1100, valor: 143000, m2: 130 },
+  { id: 6, parroquia: "El Valle", zona: "Urbano", forma: "Plano", alcantarillado: "Si", servicios: "Si", metraje: 280, valor: 42000, m2: 150 },
+  { id: 7, parroquia: "El Valle", zona: "Rural", forma: "Plano", alcantarillado: "Si", servicios: "Si", metraje: 520, valor: 54600, m2: 105 },
+  { id: 8, parroquia: "El Valle", zona: "Rural", forma: "Irregular", alcantarillado: "No", servicios: "Si", metraje: 850, valor: 59500, m2: 70 },
+  { id: 9, parroquia: "El Valle", zona: "Rural", forma: "Plano", alcantarillado: "No", servicios: "Si", metraje: 1250, valor: 75000, m2: 60 },
+  { id: 10, parroquia: "El Valle", zona: "Rural", forma: "Irregular", alcantarillado: "No", servicios: "No", metraje: 2100, valor: 94500, m2: 45 },
+  { id: 11, parroquia: "Ricaurte", zona: "Urbano", forma: "Plano", alcantarillado: "Si", servicios: "Si", metraje: 260, valor: 52000, m2: 200 },
+  { id: 12, parroquia: "Ricaurte", zona: "Urbano", forma: "Plano", alcantarillado: "Si", servicios: "Si", metraje: 390, valor: 72150, m2: 185 },
+  { id: 13, parroquia: "Ricaurte", zona: "Rural", forma: "Plano", alcantarillado: "Si", servicios: "Si", metraje: 580, valor: 81200, m2: 140 },
+  { id: 14, parroquia: "Ricaurte", zona: "Rural", forma: "Irregular", alcantarillado: "No", servicios: "Si", metraje: 920, valor: 101200, m2: 110 },
+  { id: 15, parroquia: "Ricaurte", zona: "Rural", forma: "Plano", alcantarillado: "Si", servicios: "Si", metraje: 1400, valor: 133000, m2: 95 },
+  { id: 16, parroquia: "Baños", zona: "Urbano", forma: "Plano", alcantarillado: "Si", servicios: "Si", metraje: 300, valor: 66000, m2: 220 },
+  { id: 17, parroquia: "Baños", zona: "Rural", forma: "Plano", alcantarillado: "Si", servicios: "Si", metraje: 480, valor: 76800, m2: 160 },
+  { id: 18, parroquia: "Baños", zona: "Rural", forma: "Irregular", alcantarillado: "Si", servicios: "Si", metraje: 750, valor: 93750, m2: 125 },
+  { id: 19, parroquia: "Baños", zona: "Rural", forma: "Plano", alcantarillado: "No", servicios: "Si", metraje: 1150, valor: 109250, m2: 95 },
+  { id: 20, parroquia: "Baños", zona: "Rural", forma: "Irregular", alcantarillado: "No", servicios: "No", metraje: 1800, valor: 135000, m2: 75 },
+  { id: 21, parroquia: "Monay", zona: "Urbano", forma: "Plano", alcantarillado: "Si", servicios: "Si", metraje: 210, valor: 71400, m2: 340 },
+  { id: 22, parroquia: "Monay", zona: "Urbano", forma: "Plano", alcantarillado: "Si", servicios: "Si", metraje: 310, valor: 99200, m2: 320 },
+  { id: 23, parroquia: "Monay", zona: "Urbano", forma: "Irregular", alcantarillado: "Si", servicios: "Si", metraje: 420, valor: 121800, m2: 290 },
+  { id: 24, parroquia: "Monay", zona: "Urbano", forma: "Plano", alcantarillado: "Si", servicios: "Si", metraje: 550, valor: 154000, m2: 280 },
+  { id: 25, parroquia: "Totoracocha", zona: "Urbano", forma: "Plano", alcantarillado: "Si", servicios: "Si", metraje: 220, valor: 68200, m2: 310 },
+  { id: 26, parroquia: "Totoracocha", zona: "Urbano", forma: "Plano", alcantarillado: "Si", servicios: "Si", metraje: 290, valor: 87000, m2: 300 },
+  { id: 27, parroquia: "Totoracocha", zona: "Urbano", forma: "Irregular", alcantarillado: "Si", servicios: "Si", metraje: 380, valor: 106400, m2: 280 },
+  { id: 28, parroquia: "Hermano Miguel", zona: "Urbano", forma: "Plano", alcantarillado: "Si", servicios: "Si", metraje: 250, valor: 62500, m2: 250 },
+  { id: 29, parroquia: "Hermano Miguel", zona: "Urbano", forma: "Irregular", alcantarillado: "Si", servicios: "Si", metraje: 360, valor: 79200, m2: 220 },
+  { id: 30, parroquia: "Hermano Miguel", zona: "Urbano", forma: "Plano", alcantarillado: "Si", servicios: "Si", metraje: 490, valor: 102900, m2: 210 },
+  { id: 31, parroquia: "Santa Isabel", zona: "Rural", forma: "Plano", alcantarillado: "Si", servicios: "Si", metraje: 900, valor: 36000, m2: 40 },
+  { id: 32, parroquia: "Santa Isabel", zona: "Rural", forma: "Plano", alcantarillado: "No", servicios: "Si", metraje: 1600, valor: 48000, m2: 30 },
+  { id: 33, parroquia: "Santa Isabel", zona: "Rural", forma: "Irregular", alcantarillado: "No", servicios: "No", metraje: 2800, valor: 70000, m2: 25 }
+];
+
+// Polígonos GeoJSON de parroquias de Cuenca y Santa Isabel
+const PARROQUIAS = {
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "nombre": "San Sebastián", "clave": "San Sebastián", "tipo": "Urbana / Rural" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-79.045, -2.880], [-79.015, -2.882], [-79.012, -2.905], [-79.048, -2.908], [-79.060, -2.892], [-79.045, -2.880]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "nombre": "El Valle", "clave": "El Valle", "tipo": "Rural" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-78.995, -2.922], [-78.955, -2.922], [-78.950, -2.965], [-78.998, -2.968], [-78.995, -2.922]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "nombre": "Ricaurte", "clave": "Ricaurte", "tipo": "Rural" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-78.985, -2.825], [-78.945, -2.825], [-78.945, -2.875], [-78.995, -2.875], [-78.985, -2.825]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "nombre": "Baños", "clave": "Baños", "tipo": "Rural" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-79.085, -2.910], [-79.035, -2.910], [-79.035, -2.960], [-79.090, -2.960], [-79.085, -2.910]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "nombre": "Monay", "clave": "Monay", "tipo": "Urbana" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-78.988, -2.896], [-78.955, -2.896], [-78.958, -2.918], [-78.990, -2.918], [-78.988, -2.896]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "nombre": "Totoracocha", "clave": "Totoracocha", "tipo": "Urbana" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-78.998, -2.884], [-78.982, -2.884], [-78.982, -2.896], [-78.998, -2.896], [-78.998, -2.884]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "nombre": "Hermano Miguel", "clave": "Hermano Miguel", "tipo": "Urbana" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-79.015, -2.880], [-78.995, -2.880], [-78.995, -2.894], [-79.015, -2.894], [-79.015, -2.880]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "nombre": "Santa Isabel", "clave": "Santa Isabel", "tipo": "Cantón externo" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-79.350, -3.240], [-79.280, -3.240], [-79.280, -3.310], [-79.350, -3.310], [-79.350, -3.240]]]
+      }
+    }
+  ]
+};
+
+// Utilidades de formato
+const fmtInt = new Intl.NumberFormat("es-EC", { maximumFractionDigits: 0 });
+const fmtDec = new Intl.NumberFormat("es-EC", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const usd  = v => isFinite(v) ? "$" + fmtInt.format(Math.round(v)) : "—";
+const usd2 = v => isFinite(v) ? "$" + fmtDec.format(v) : "—";
+const num  = v => isFinite(v) ? fmtInt.format(Math.round(v)) : "—";
+const num2 = v => isFinite(v) ? fmtDec.format(v) : "—";
+const num4 = v => isFinite(v) ? v.toLocaleString("es-EC", { minimumFractionDigits: 4, maximumFractionDigits: 4 }) : "—";
+const pct  = v => isFinite(v) ? fmtDec.format(v * 100) + "%" : "—";
+const fPrecio = n => Number.isFinite(n) ? "$" + Math.round(n).toLocaleString("es-EC") : "—";
+const fNum    = (n, d = 2) => Number.isFinite(n) ? n.toLocaleString("es-EC", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—";
+
+// Funciones estadísticas
+const ord = arr => [...arr].sort((a, b) => a - b);
+
+function cuantil(s, p) {
+  if (!s.length) return NaN;
+  const i = (s.length - 1) * p;
+  const lo = Math.floor(i), hi = Math.ceil(i);
+  return s[lo] + (s[hi] - s[lo]) * (i - lo);
+}
+
+function resumen(vals) {
+  const s = ord(vals.filter(Number.isFinite));
+  const n = s.length;
+  if (!n) return { n: 0 };
+  const media = s.reduce((a, b) => a + b, 0) / n;
+  const varMuestral = n > 1 ? s.reduce((a, b) => a + (b - media) ** 2, 0) / (n - 1) : 0;
+  const sd = Math.sqrt(varMuestral);
+  const q1 = cuantil(s, 0.25);
+  const mediana = cuantil(s, 0.5);
+  const q3 = cuantil(s, 0.75);
+  const min = s[0], max = s[n - 1];
+  return {
+    n, media, mediana, sd, varMuestral,
+    cv: media ? (sd / media) * 100 : 0,
+    min, q1, q3, max,
+    rango: max - min,
+    iqr: q3 - q1,
+  };
+}
+
+function contar(rows, campo) {
+  const m = new Map();
+  for (const r of rows) m.set(r[campo], (m.get(r[campo]) || 0) + 1);
+  return [...m.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+// Regresión Lineal Simple + Covarianza + EMC
+function regresion(rows) {
+  const pts = rows.filter(r => r.metraje > 0 && r.valor > 0);
+  const n = pts.length;
+  if (n < 2) return null;
+  let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+  for (const r of pts) {
+    sx += r.metraje;
+    sy += r.valor;
+    sxx += r.metraje * r.metraje;
+    syy += r.valor * r.valor;
+    sxy += r.metraje * r.valor;
+  }
+  const mx = sx / n, my = sy / n;
+  const Sxx = sxx - n * mx * mx;
+  const Syy = syy - n * my * my;
+  const Sxy = sxy - n * mx * my;
+  if (Sxx <= 0 || Syy <= 0) return null;
+
+  const covMuestral = Sxy / (n - 1);
+  const covPoblacional = Sxy / n;
+  const theta1 = Sxy / Sxx;
+  const theta0 = my - theta1 * mx;
+  const r = Sxy / Math.sqrt(Sxx * Syy);
+  const r2 = r * r;
+
+  const predicciones = pts.map(p => ({
+    id: p.id,
+    parroquia: p.parroquia,
+    x: p.metraje,
+    y: p.valor,
+    yhat: theta0 + theta1 * p.metraje,
+    residuo: p.valor - (theta0 + theta1 * p.metraje)
+  }));
+
+  const sse = predicciones.reduce((acc, p) => acc + p.residuo * p.residuo, 0);
+  const emc = sse / n;
+  const remc = Math.sqrt(emc);
+  const ema = predicciones.reduce((acc, p) => acc + Math.abs(p.residuo), 0) / n;
+  const se = n > 2 ? Math.sqrt(sse / (n - 2)) : NaN;
+  const seT1 = Number.isFinite(se) ? se / Math.sqrt(Sxx) : NaN;
+  const seT0 = Number.isFinite(se) ? se * Math.sqrt(1 / n + (mx * mx) / Sxx) : NaN;
+
+  return {
+    n, pts, predicciones, mx, my, Sxx, Syy, Sxy,
+    covMuestral, covPoblacional,
+    theta0, theta1, r, r2, sse, emc, remc, ema, se, seT0, seT1,
+    jMin: sse / (2 * n)
+  };
+}
+
+function costoJ(pts, t0, t1) {
+  let s = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const e = t0 + t1 * pts[i].metraje - pts[i].valor;
+    s += e * e;
+  }
+  return s / (2 * pts.length);
+}
+
+// Estado global
+const estado = {
+  parroquia: "",
+  zona: "",
+  forma: "",
+  alcantarillado: "",
+  servicios: "",
+  atipicos: false,
+  pMin: null,
+  pMax: null,
+  pAplicar: true,
+  distVar: "m2",
+  distBins: 8,
+};
+
+let est = {
+  m: null,
+  k: 4,
+  t0: 0,
+  t1: 0,
+  contours: true,
+  sortCol: "r2",
+  sortDir: -1,
+  statCat: "all",
+  selStat: null,
+};
+
+const CHARTS = {};
+const PALETA = ["#2a78d6", "#eb6834", "#18a37e", "#8d5ad6", "#e0a11b", "#d6456b", "#0d366b", "#5c7a89"];
+const COLOR_PARR = new Map();
+
+function umbralAtipicos(rows) {
+  const s = ord(rows.map(r => r.m2));
+  const q1 = cuantil(s, 0.25), q3 = cuantil(s, 0.75);
+  return q3 + 3 * (q3 - q1);
+}
+const LIMITE_ATIPICOS = umbralAtipicos(TERRENOS);
+
+function filtrarBaseSinPresupuesto() {
+  return TERRENOS.filter(r =>
+    (!estado.parroquia || r.parroquia === estado.parroquia) &&
+    (!estado.zona || r.zona === estado.zona) &&
+    (!estado.forma || r.forma === estado.forma) &&
+    (!estado.alcantarillado || r.alcantarillado === estado.alcantarillado) &&
+    (!estado.servicios || r.servicios === estado.servicios) &&
+    (!estado.atipicos || r.m2 <= LIMITE_ATIPICOS)
+  );
+}
+
+function filtrar() {
+  const base = filtrarBaseSinPresupuesto();
+  if (!estado.pAplicar) return base;
+  return base.filter(r =>
+    (estado.pMin === null || r.valor >= estado.pMin) &&
+    (estado.pMax === null || r.valor <= estado.pMax)
+  );
+}
+
+// Lógica del asistente de presupuesto
+function actualizarPresupuesto() {
+  const base = filtrarBaseSinPresupuesto();
+  const minVal = estado.pMin;
+  const maxVal = estado.pMax;
+
+  const enPresupuesto = base.filter(r =>
+    (minVal === null || r.valor >= minVal) &&
+    (maxVal === null || r.valor <= maxVal)
+  );
+
+  const rTodos = resumen(base.map(r => r.valor));
+  const rEn = resumen(enPresupuesto.map(r => r.valor));
+  const rMetraje = resumen(enPresupuesto.map(r => r.metraje));
+  const mReg = regresion(base);
+
+  let metrajeEstimadoTxt = "—";
+  if (maxVal !== null && mReg && mReg.theta1 > 0) {
+    const estM2 = Math.max(0, (maxVal - mReg.theta0) / mReg.theta1);
+    metrajeEstimadoTxt = num(estM2) + " m²";
+  } else if (rMetraje.n > 0) {
+    metrajeEstimadoTxt = num(rMetraje.mediana) + " m² (mediana)";
+  }
+
+  const topParr = contar(enPresupuesto, "parroquia").slice(0, 3);
+  const parrTxt = topParr.length
+    ? topParr.map(([p, c]) => `${p} (${c})`).join(", ")
+    : "Ninguna en este rango";
+
+  document.getElementById("presupuesto-resumen").innerHTML = `
+    <div class="presupuesto-kpi">
+      <small>Opciones dentro de presupuesto</small>
+      <b>${enPresupuesto.length} de ${base.length} terrenos</b>
+    </div>
+    <div class="presupuesto-kpi">
+      <small>Límite inferior (Mínimo real)</small>
+      <b>${rEn.n ? usd(rEn.min) : "Sin oferta"}</b>
+    </div>
+    <div class="presupuesto-kpi">
+      <small>Límite superior (Máximo real)</small>
+      <b>${rEn.n ? usd(rEn.max) : "Sin oferta"}</b>
+    </div>
+    <div class="presupuesto-kpi">
+      <small>Metraje estimado / mediano</small>
+      <b>${metrajeEstimadoTxt}</b>
+    </div>
+    <div class="presupuesto-kpi">
+      <small>Parroquias con mayor oferta</small>
+      <b style="font-size:0.95rem;">${parrTxt}</b>
+    </div>
+  `;
+
+  const concEl = document.getElementById("conc-presupuesto");
+  if (minVal === null && maxVal === null) {
+    concEl.innerHTML = `<strong>Conclusión de límites de mercado:</strong> Sin restricción de presupuesto, los precios en la selección actual oscilan entre un límite inferior de <b>${usd(rTodos.min)}</b> y un límite superior de <b>${usd(rTodos.max)}</b> (mediana de <b>${usd(rTodos.mediana)}</b>). Ingresa un monto máximo para delimitar tu búsqueda.`;
+  } else if (!enPresupuesto.length) {
+    concEl.innerHTML = `<strong>Conclusión de presupuesto:</strong> No existen terrenos registrados entre <b>${minVal !== null ? usd(minVal) : "$0"}</b> y <b>${maxVal !== null ? usd(maxVal) : "∞"}</b> con los filtros actuales. El terreno más económico disponible cuesta <b>${usd(rTodos.min)}</b>.`;
+  } else {
+    const ahorro = maxVal !== null ? maxVal - rEn.mediana : 0;
+    concEl.innerHTML = `<strong>Conclusión de presupuesto:</strong> Con tu presupuesto (${minVal !== null ? "mín. " + usd(minVal) + " · " : ""}${maxVal !== null ? "máx. " + usd(maxVal) : ""}), accedes al <b>${((enPresupuesto.length / Math.max(1, base.length)) * 100).toFixed(1)}%</b> de la oferta (${enPresupuesto.length} lotes). Los precios reales van de <b>${usd(rEn.min)}</b> a <b>${usd(rEn.max)}</b>, con una mediana de <b>${usd(rEn.mediana)}</b>${maxVal !== null && ahorro > 0 ? ` (dejando un margen mediano de ${usd(ahorro)} respecto a tu tope)` : ""} y superficies medianas de <b>${num(rMetraje.mediana)} m²</b>, concentrándose principalmente en <b>${topParr[0][0]}</b>.`;
+  }
+}
+
+// Mapa Leaflet
+const BORDES = [25, 50, 100, 200, 500];
+const COLORES = ["#edf8fb", "#bfd3e6", "#9ebcda", "#8c6bb1", "#88419d", "#6e016b"];
+const colorValor = v => v == null ? "#d9d9d9" : COLORES[BORDES.filter(b => v >= b).length];
+
+const mapa = L.map("mapa", { zoomControl: true });
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  attribution: "&copy; OpenStreetMap",
+  maxZoom: 18,
+}).addTo(mapa);
+
+const capas = new Map();
+const geo = L.geoJSON(PARROQUIAS, {
+  style: () => ({ color: "#4a5550", weight: 1, fillColor: "#d9d9d9", fillOpacity: 0.72 }),
+  onEachFeature: (f, layer) => {
+    const clave = f.properties.clave;
+    capas.set(clave, layer);
+    layer.on({
+      mouseover: e => e.target.setStyle({ weight: 2.5, color: "#17201c" }),
+      mouseout: () => pintarMapa(),
+      click: () => {
+        estado.parroquia = estado.parroquia === clave ? "" : clave;
+        document.getElementById("f-parroquia").value = estado.parroquia;
+        actualizar();
+      },
+    });
+  },
+}).addTo(mapa);
+
+const BOUNDS_TODO = geo.getBounds();
+const BOUNDS_CUENCA = L.geoJSON({
+  ...PARROQUIAS,
+  features: PARROQUIAS.features.filter(f => f.properties.clave !== "Santa Isabel"),
+}).getBounds();
+mapa.fitBounds(BOUNDS_CUENCA, { padding: [12, 12] });
+
+document.getElementById("leyenda").innerHTML =
+  COLORES.map((c, i) => {
+    const etq = i === 0 ? `< ${BORDES[0]}`
+      : i === BORDES.length ? `≥ ${BORDES[i - 1]}`
+      : `${BORDES[i - 1]}–${BORDES[i]}`;
+    return `<span><i style="background:${c}"></i>${etq}</span>`;
+  }).join("") + `<span><i style="background:#d9d9d9"></i>Sin datos</span>`;
+
+function pintarMapa() {
+  const porParr = new Map();
+  for (const r of TERRENOS) {
+    if (estado.atipicos && r.m2 > LIMITE_ATIPICOS) continue;
+    if (estado.pAplicar) {
+      if (estado.pMin !== null && r.valor < estado.pMin) continue;
+      if (estado.pMax !== null && r.valor > estado.pMax) continue;
+    }
+    if (!porParr.has(r.parroquia)) porParr.set(r.parroquia, []);
+    porParr.get(r.parroquia).push(r.m2);
+  }
+  geo.eachLayer(layer => {
+    const { nombre, clave, tipo } = layer.feature.properties;
+    const vals = porParr.get(clave) || [];
+    const med = vals.length ? cuantil(ord(vals), 0.5) : null;
+    const activa = estado.parroquia === clave;
+    layer.setStyle({
+      fillColor: colorValor(med),
+      fillOpacity: vals.length ? 0.78 : 0.45,
+      color: activa ? "#eb6834" : "#4a5550",
+      weight: activa ? 3 : 1,
+    });
+    const txt = vals.length
+      ? `${vals.length} terrenos · mediana ${usd2(med)}/m²`
+      : "Sin terrenos en la muestra/presupuesto";
+    layer.bindTooltip(`<strong>${nombre}</strong> (${tipo})<br>${txt}`, { sticky: true });
+  });
+
+  const conDatos = [...porParr.entries()].map(([k, v]) => ({ p: k, med: cuantil(ord(v), 0.5), n: v.length }))
+    .sort((a, b) => b.med - a.med);
+  const concMapa = document.getElementById("conc-mapa");
+  if (conDatos.length >= 2) {
+    const cara = conDatos[0], barata = conDatos[conDatos.length - 1];
+    concMapa.innerHTML = `<strong>Conclusión espacial:</strong> Existe una marcada heterogeneidad territorial: <b>${cara.p}</b> registra la mayor mediana unitaria (<b>${usd2(cara.med)}/m²</b>), superando en <b>${(cara.med / Math.max(1, barata.med)).toFixed(1)} veces</b> a <b>${barata.p}</b> (<b>${usd2(barata.med)}/m²</b>), lo que refleja el impacto de la centralidad urbana frente a zonas rurales.`;
+  } else if (conDatos.length === 1) {
+    concMapa.innerHTML = `<strong>Conclusión espacial:</strong> Solo <b>${conDatos[0].p}</b> presenta terrenos bajo los criterios activos, con una mediana de <b>${usd2(conDatos[0].med)}/m²</b> (${conDatos[0].n} lotes).`;
+  } else {
+    concMapa.innerHTML = `<strong>Conclusión espacial:</strong> Ninguna parroquia cuenta con registros para los filtros seleccionados.`;
+  }
+}
+
+// Selectores
+function llenarSelect(id, valores, todos) {
+  const el = document.getElementById(id);
+  el.innerHTML = `<option value="">${todos}</option>` +
+    valores.map(v => `<option value="${v}">${v}</option>`).join("");
+}
+
+function iniciarControles() {
+  const unicos = k => [...new Set(TERRENOS.map(r => r[k]))].sort();
+  unicos("parroquia").forEach((p, i) => COLOR_PARR.set(p, PALETA[i % PALETA.length]));
+  llenarSelect("f-parroquia", unicos("parroquia"), "Todas (8 con datos)");
+  llenarSelect("f-zona", unicos("zona"), "Todas");
+  llenarSelect("f-forma", unicos("forma"), "Todas");
+  llenarSelect("f-alcantarillado", unicos("alcantarillado"), "Todos");
+  llenarSelect("f-servicios", unicos("servicios"), "Todos");
+
+  const bind = (id, key, fn = v => v) => {
+    document.getElementById(id).addEventListener("change", e => {
+      estado[key] = fn(e.target.value);
+      if (key === "parroquia" && estado.parroquia && capas.has(estado.parroquia)) {
+        mapa.fitBounds(capas.get(estado.parroquia).getBounds(), { padding: [30, 30], maxZoom: 14 });
+      }
+      actualizar();
+    });
+  };
+  bind("f-parroquia", "parroquia");
+  bind("f-zona", "zona");
+  bind("f-forma", "forma");
+  bind("f-alcantarillado", "alcantarillado");
+  bind("f-servicios", "servicios");
+  bind("f-atipicos", "atipicos", v => v === "1");
+  bind("dist-var", "distVar");
+  bind("dist-bins", "distBins", Number);
+
+  const leerPresupuesto = () => {
+    const vMin = document.getElementById("p-min").value;
+    const vMax = document.getElementById("p-max").value;
+    estado.pMin = vMin !== "" && isFinite(Number(vMin)) ? Number(vMin) : null;
+    estado.pMax = vMax !== "" && isFinite(Number(vMax)) ? Number(vMax) : null;
+    estado.pAplicar = document.getElementById("p-aplicar").value === "1";
+    actualizar();
+  };
+  document.getElementById("p-min").addEventListener("input", leerPresupuesto);
+  document.getElementById("p-max").addEventListener("input", leerPresupuesto);
+  document.getElementById("p-aplicar").addEventListener("change", leerPresupuesto);
+
+  const setTope = max => {
+    document.getElementById("p-min").value = "";
+    document.getElementById("p-max").value = max;
+    document.getElementById("p-aplicar").value = "1";
+    leerPresupuesto();
+  };
+  document.getElementById("p-rapido-50").addEventListener("click", () => setTope(50000));
+  document.getElementById("p-rapido-100").addEventListener("click", () => setTope(100000));
+  document.getElementById("p-rapido-200").addEventListener("click", () => setTope(200000));
+  document.getElementById("p-limpiar").addEventListener("click", () => {
+    document.getElementById("p-min").value = "";
+    document.getElementById("p-max").value = "";
+    leerPresupuesto();
+  });
+
+  document.getElementById("limpiar").addEventListener("click", () => {
+    Object.assign(estado, {
+      parroquia: "", zona: "", forma: "", alcantarillado: "", servicios: "",
+      atipicos: false, pMin: null, pMax: null, pAplicar: true
+    });
+    for (const id of ["f-parroquia", "f-zona", "f-forma", "f-alcantarillado", "f-servicios"]) {
+      document.getElementById(id).value = "";
+    }
+    document.getElementById("f-atipicos").value = "0";
+    document.getElementById("p-min").value = "";
+    document.getElementById("p-max").value = "";
+    document.getElementById("p-aplicar").value = "1";
+    mapa.fitBounds(BOUNDS_CUENCA, { padding: [12, 12] });
+    actualizar();
+  });
+
+  document.getElementById("ver-cuenca").addEventListener("click", () =>
+    mapa.fitBounds(BOUNDS_CUENCA, { padding: [12, 12] }));
+  document.getElementById("ver-santa").addEventListener("click", () =>
+    mapa.fitBounds(BOUNDS_TODO, { padding: [12, 12] }));
+}
+
+// Estadísticos descriptivos, variables y medidas de dispersión
+function renderEstadisticos(rows) {
+  const partes = [estado.parroquia || "Todas las parroquias"];
+  if (estado.zona) partes.push(estado.zona);
+  if (estado.forma) partes.push(estado.forma);
+  if (estado.alcantarillado) partes.push("Alcantarillado: " + estado.alcantarillado);
+  if (estado.servicios) partes.push("Servicios: " + estado.servicios);
+  if (estado.atipicos) partes.push("Sin extremos");
+  if (estado.pAplicar && (estado.pMin !== null || estado.pMax !== null)) {
+    partes.push(`Presupuesto: ${estado.pMin !== null ? usd(estado.pMin) : "$0"}–${estado.pMax !== null ? usd(estado.pMax) : "∞"}`);
+  }
+  document.getElementById("titulo-seleccion").textContent = partes.join(" · ");
+
+  const m2 = resumen(rows.map(r => r.m2));
+  const val = resumen(rows.map(r => r.valor));
+  const met = resumen(rows.map(r => r.metraje));
+
+  document.getElementById("indicadores").innerHTML = `
+    <div><span>Terrenos ($n$)</span><strong>${rows.length}</strong></div>
+    <div><span>Mediana USD/m²</span><strong>${usd2(m2.mediana)}</strong></div>
+    <div><span>Mediana valor ($Y$)</span><strong>${usd(val.mediana)}</strong></div>
+    <div><span>Mediana metraje ($X$)</span><strong>${num(met.mediana)} m²</strong></div>
+    <div><span>Rango valor ($Y$)</span><strong>${val.n ? usd(val.min) + " – " + usd(val.max) : "—"}</strong></div>
+    <div><span>Rango metraje ($X$)</span><strong>${met.n ? num(met.min) + " – " + num(met.max) + " m²" : "—"}</strong></div>
+  `;
+
+  document.getElementById("conc-variables").innerHTML = `<strong>Conclusión de variables:</strong> Sobre una muestra activa de <b>$n = ${rows.length}$ terrenos</b>, la variable explicativa <b>Metraje ($X$)</b> varía entre <b>${num(met.min)} $\\text{m}^2$</b> y <b>${num(met.max)} $\\text{m}^2$</b>, mientras que la variable respuesta <b>Valor económico ($Y$)</b> oscila entre <b>${usd(val.min)}</b> y <b>${usd(val.max)}</b>. Esta amplitud permite evaluar cómo el tamaño del lote explica su valoración total.`;
+
+  const fila = (etq, r, f) => `<tr>
+    <td>${etq}</td>
+    <td>${f(r.media)}</td><td>${f(r.mediana)}</td>
+    <td>${f(r.min)}</td><td>${f(r.q1)}</td><td>${f(r.q3)}</td><td>${f(r.max)}</td>
+  </tr>`;
+
+  document.getElementById("estadisticos").innerHTML = rows.length ? `
+    <thead><tr>
+      <th>Variable</th><th>Media ($\\bar{x}$)</th><th>Mediana</th>
+      <th>Mín.</th><th>Q1 (25%)</th><th>Q3 (75%)</th><th>Máx.</th>
+    </tr></thead>
+    <tbody>
+      ${fila("Metraje X (m²)", met, num)}
+      ${fila("Valor Y (USD)", val, usd)}
+      ${fila("Precio unitario (USD/m²)", m2, usd2)}
+    </tbody>` : `<tbody><tr><td>Sin terrenos para esta combinación de filtros.</td></tr></tbody>`;
+
+  const concTend = document.getElementById("conc-tendencia");
+  if (rows.length) {
+    const sesgoY = val.media > val.mediana ? "asimetría positiva (cola hacia precios altos)" : "distribución relativamente simétrica";
+    concTend.innerHTML = `<strong>Conclusión de tendencia central:</strong> En ambas variables la media supera a la mediana (en Valor $Y$: media <b>${usd(val.media)}</b> vs. mediana <b>${usd(val.mediana)}</b>; en Metraje $X$: media <b>${num(met.media)} $\\text{m}^2$</b> vs. mediana <b>${num(met.mediana)} $\\text{m}^2$</b>), evidenciando una <b>${sesgoY}</b> provocada por lotes de gran extensión o alto valor comercial.`;
+  } else {
+    concTend.innerHTML = `<strong>Conclusión:</strong> Sin datos suficientes para calcular medidas de posición.`;
+  }
+
+  const filaDisp = (etq, unidad, r, fLin, fVar) => `<tr>
+    <td><strong>${etq}</strong></td>
+    <td>${unidad}</td>
+    <td>${fLin(r.rango)}</td>
+    <td>${fLin(r.iqr)}</td>
+    <td>${fVar(r.varMuestral)}</td>
+    <td>${fLin(r.sd)}</td>
+    <td><strong>${num2(r.cv)}%</strong></td>
+  </tr>`;
+
+  document.getElementById("tabla-dispersion").innerHTML = rows.length ? `
+    <thead><tr>
+      <th>Variable</th>
+      <th>Unidad</th>
+      <th>Rango ($\\text{Máx} - \\text{Mín}$)</th>
+      <th>Rango Intercuartílico ($Q_3 - Q_1$)</th>
+      <th>Varianza Muestral ($s^2$)</th>
+      <th>Desviación Estándar ($s$)</th>
+      <th>Coef. Variación ($CV$)</th>
+    </tr></thead>
+    <tbody>
+      ${filaDisp("Variable Explicativa (X): Metraje", "m²", met, num2, v => fmtInt.format(Math.round(v)) + " m⁴")}
+      ${filaDisp("Variable Respuesta (Y): Valor Económico", "USD", val, usd2, v => "$" + fmtInt.format(Math.round(v)) + "²")}
+      ${filaDisp("Indicador Derivado: Precio por m²", "USD/m²", m2, usd2, v => "$" + fmtDec.format(v) + "²")}
+    </tbody>` : `<tbody><tr><td>Sin datos disponibles.</td></tr></tbody>`;
+
+  const concDisp = document.getElementById("conc-dispersion-tabla");
+  if (rows.length) {
+    const mayorCV = val.cv >= met.cv
+      ? `el <b>Valor económico ($Y$, CV = ${num2(val.cv)}%)</b> presenta mayor dispersión relativa que el <b>Metraje ($X$, CV = ${num2(met.cv)}%)</b>`
+      : `el <b>Metraje ($X$, CV = ${num2(met.cv)}%)</b> presenta mayor dispersión relativa que el <b>Valor económico ($Y$, CV = ${num2(val.cv)}%)</b>`;
+    const homo = Math.max(val.cv, met.cv) > 30 ? "alta heterogeneidad (CV > 30%)" : "homogeneidad moderada (CV ≤ 30%)";
+    concDisp.innerHTML = `<strong>Conclusión de dispersión:</strong> Al comparar variables en distintas unidades mediante el Coeficiente de Variación, se observa que ${mayorCV}. Ambas series exhiben una <b>${homo}</b>, con desviaciones estándar de <b>${num2(met.sd)} $\\text{m}^2$</b> para el metraje y <b>${usd2(val.sd)}</b> para el valor total, lo cual justifica analizar el mercado segmentado por parroquia y zona.`;
+  } else {
+    concDisp.innerHTML = `<strong>Conclusión:</strong> Sin datos para evaluar dispersión.`;
+  }
+
+  const linea = (titulo, campo) => {
+    const items = contar(rows, campo).map(([k, n]) => `${k}: ${n} (${Math.round(100 * n / rows.length)}%)`);
+    return `<p><strong>${titulo}:</strong> ${items.join(" · ")}</p>`;
+  };
+  document.getElementById("composicion").innerHTML = rows.length
+    ? `<h3>Composición Categórica de la Muestra</h3>` +
+      linea("Zona", "zona") +
+      linea("Topografía", "forma") +
+      linea("Alcantarillado", "alcantarillado") +
+      linea("Servicios básicos", "servicios")
+    : "";
+}
+
+// Gráficos
+function dibujar(id, config) {
+  if (CHARTS[id]) CHARTS[id].destroy();
+  CHARTS[id] = new Chart(document.getElementById(id), config);
+}
+
+function renderGraficosDispersion(rows) {
+  const met = resumen(rows.map(r => r.metraje));
+  const val = resumen(rows.map(r => r.valor));
+  const m2 = resumen(rows.map(r => r.m2));
+
+  dibujar("g-cv", {
+    type: "bar",
+    data: {
+      labels: ["Metraje X (m²)", "Valor Económico Y (USD)", "Precio Unitario (USD/m²)"],
+      datasets: [{
+        label: "Coeficiente de Variación (%)",
+        data: [met.cv || 0, val.cv || 0, m2.cv || 0],
+        backgroundColor: ["#2a78d6", "#eb6834", "#18a37e"],
+        borderRadius: 5
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: c => `CV: ${num2(c.raw)}%` } }
+      },
+      scales: {
+        y: { beginAtZero: true, title: { display: true, text: "CV (%)" } }
+      }
+    }
+  });
+
+  const norm = (r, v) => r.max > 0 ? (v / r.max) * 100 : 0;
+  dibujar("g-rangos", {
+    type: "bar",
+    data: {
+      labels: ["Metraje (X)", "Valor Económico (Y)"],
+      datasets: [
+        { label: "Mínimo (%)", data: [norm(met, met.min), norm(val, val.min)], backgroundColor: "#9ebcda" },
+        { label: "Q1 25% (%)", data: [norm(met, met.q1), norm(val, val.q1)], backgroundColor: "#6baed6" },
+        { label: "Mediana (%)", data: [norm(met, met.mediana), norm(val, val.mediana)], backgroundColor: "#2a78d6" },
+        { label: "Q3 75% (%)", data: [norm(met, met.q3), norm(val, val.q3)], backgroundColor: "#0d366b" },
+        { label: "Máximo (100%)", data: [100, 100], backgroundColor: "#eb6834" }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        tooltip: {
+          callbacks: {
+            label: c => {
+              const isX = c.dataIndex === 0;
+              const r = isX ? met : val;
+              const rawVals = [r.min, r.q1, r.mediana, r.q3, r.max];
+              const real = rawVals[c.datasetIndex];
+              return `${c.dataset.label}: ${isX ? num(real) + " m²" : usd(real)} (${num2(c.raw)}% del máx.)`;
+            }
+          }
+        }
+      },
+      scales: {
+        y: { beginAtZero: true, max: 105, title: { display: true, text: "% respecto al valor máximo" } }
+      }
+    }
+  });
+}
+
+function construirBins(vals, k) {
+  const min = Math.min(...vals), max = Math.max(...vals);
+  if (min === max) return [{ x0: min, x1: max, mid: min, count: vals.length }];
+  const w = (max - min) / k;
+  const bins = Array.from({ length: k }, (_, i) => ({
+    x0: min + i * w,
+    x1: min + (i + 1) * w,
+    mid: min + (i + 0.5) * w,
+    count: 0,
+  }));
+  for (const v of vals) {
+    const idx = Math.min(k - 1, Math.floor((v - min) / w));
+    bins[idx].count++;
+  }
+  return bins;
+}
+
+const META_VAR = {
+  m2: { nombre: "USD / m²", fmt: v => usd(v), fmtCorto: v => "$" + fmtInt.format(Math.round(v)) },
+  valor: { nombre: "Valor (USD)", fmt: v => usd(v), fmtCorto: v => "$" + fmtInt.format(Math.round(v / 1000)) + "k" },
+  metraje: { nombre: "Metraje (m²)", fmt: v => num(v) + " m²", fmtCorto: v => fmtInt.format(Math.round(v)) },
+};
+
+function renderDistribucion(rows) {
+  const k = estado.distBins;
+  const meta = META_VAR[estado.distVar];
+  const vals = rows.map(r => r[estado.distVar]);
+  const concDist = document.getElementById("conc-distribucion");
+
+  if (!vals.length) {
+    dibujar("g-histograma", { type: "bar", data: { labels: [], datasets: [] } });
+    dibujar("g-poligono", { type: "line", data: { labels: [], datasets: [] } });
+    concDist.innerHTML = `<strong>Conclusión de distribución:</strong> Sin datos para construir intervalos.`;
+    return;
+  }
+
+  const bins = construirBins(vals, k);
+  const etiquetas = bins.map(b => `${meta.fmtCorto(b.x0)}–${meta.fmtCorto(b.x1)}`);
+  const binModal = [...bins].sort((a, b) => b.count - a.count)[0];
+
+  dibujar("g-histograma", {
+    type: "bar",
+    data: {
+      labels: etiquetas,
+      datasets: [{
+        data: bins.map(b => b.count),
+        backgroundColor: "#2a78d6cc",
+        borderColor: "#0d366b",
+        borderWidth: 1,
+        barPercentage: 1,
+        categoryPercentage: 0.96,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: items => {
+              const b = bins[items[0].dataIndex];
+              return `${meta.fmt(b.x0)} a ${meta.fmt(b.x1)}`;
+            },
+            label: item => `${item.raw} terrenos (${Math.round(100 * item.raw / vals.length)}%)`,
+          },
+        },
+      },
+      scales: {
+        x: { title: { display: true, text: meta.nombre }, ticks: { maxRotation: 35, autoSkip: false } },
+        y: { beginAtZero: true, title: { display: true, text: "Terrenos" }, ticks: { precision: 0 } },
+      },
+    },
+  });
+
+  const grupos = new Map();
+  for (const r of rows) {
+    if (!grupos.has(r.parroquia)) grupos.set(r.parroquia, []);
+    grupos.get(r.parroquia).push(r[estado.distVar]);
+  }
+  const min = Math.min(...vals), max = Math.max(...vals);
+  const w = max === min ? 1 : (max - min) / k;
+
+  const series = [...grupos.entries()]
+    .filter(([, v]) => v.length >= 3)
+    .sort((a, b) => b[1].length - a[1].length)
+    .map(([parr, v]) => {
+      const c = new Array(k).fill(0);
+      for (const x of v) c[Math.min(k - 1, Math.floor((x - min) / w))]++;
+      const color = COLOR_PARR.get(parr);
+      return {
+        label: `${parr} (${v.length})`,
+        data: c.map(n => +(100 * n / v.length).toFixed(1)),
+        borderColor: color,
+        backgroundColor: color + "22",
+        tension: 0.25,
+        pointRadius: 3,
+        fill: grupos.size === 1,
+      };
+    });
+
+  document.getElementById("poly-hint").textContent = grupos.size > 1
+    ? "Cada línea muestra la distribución porcentual de una parroquia (mín. 3 terrenos)."
+    : "Distribución porcentual de la selección.";
+
+  dibujar("g-poligono", {
+    type: "line",
+    data: { labels: etiquetas, datasets: series },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: grupos.size > 1, position: "bottom", labels: { boxWidth: 12 } },
+        tooltip: { callbacks: { label: i => `${i.dataset.label}: ${i.raw}%` } },
+      },
+      scales: {
+        x: { title: { display: true, text: meta.nombre }, ticks: { maxRotation: 35, autoSkip: false } },
+        y: { beginAtZero: true, title: { display: true, text: "% de terrenos" } },
+      },
+    },
+  });
+
+  concDist.innerHTML = `<strong>Conclusión de distribución de frecuencias:</strong> Para <b>${meta.nombre}</b>, la mayor concentración de oferta (intervalo modal) se ubica entre <b>${meta.fmt(binModal.x0)} y ${meta.fmt(binModal.x1)}</b>, agrupando <b>${binModal.count} terrenos (${Math.round(100 * binModal.count / vals.length)}%)</b> del total seleccionado. El sesgo hacia la derecha confirma que los lotes de mayor magnitud son menos frecuentes.`;
+}
+
+function renderBarras(rows) {
+  const base = TERRENOS.filter(r =>
+    (!estado.zona || r.zona === estado.zona) &&
+    (!estado.forma || r.forma === estado.forma) &&
+    (!estado.alcantarillado || r.alcantarillado === estado.alcantarillado) &&
+    (!estado.servicios || r.servicios === estado.servicios) &&
+    (!estado.atipicos || r.m2 <= LIMITE_ATIPICOS) &&
+    (!estado.pAplicar || ((estado.pMin === null || r.valor >= estado.pMin) && (estado.pMax === null || r.valor <= estado.pMax)))
+  );
+
+  const porParr = new Map();
+  for (const r of base) {
+    if (!porParr.has(r.parroquia)) porParr.set(r.parroquia, []);
+    porParr.get(r.parroquia).push(r.m2);
+  }
+  const lista = [...porParr.entries()]
+    .map(([parr, vals]) => ({ parr, med: cuantil(ord(vals), 0.5), n: vals.length }))
+    .sort((a, b) => b.med - a.med);
+
+  dibujar("g-parroquias", {
+    type: "bar",
+    data: {
+      labels: lista.map(d => `${d.parr} (${d.n})`),
+      datasets: [{
+        data: lista.map(d => d.med),
+        backgroundColor: lista.map(d => d.parr === estado.parroquia ? "#eb6834" : "#2a78d6"),
+      }],
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      onClick: (_, els) => {
+        if (!els.length) return;
+        const p = lista[els[0].index].parr;
+        estado.parroquia = estado.parroquia === p ? "" : p;
+        document.getElementById("f-parroquia").value = estado.parroquia;
+        actualizar();
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: i => `Mediana: ${usd2(i.raw)}/m²` } },
+      },
+      scales: { x: { beginAtZero: true, title: { display: true, text: "USD / m²" } } },
+    },
+  });
+
+  const concParr = document.getElementById("conc-parroquias");
+  if (lista.length) {
+    concParr.innerHTML = `<strong>Conclusión por parroquia:</strong> <b>${lista[0].parr}</b> lidera el valor mediano por metro cuadrado (<b>${usd2(lista[0].med)}/m²</b>), mientras que <b>${lista[lista.length - 1].parr}</b> ofrece el suelo más accesible (<b>${usd2(lista[lista.length - 1].med)}/m²</b>).`;
+  } else {
+    concParr.innerHTML = `<strong>Conclusión:</strong> Sin parroquias en la selección.`;
+  }
+
+  const grupo = (campo, val, etq) => {
+    const v = rows.filter(r => r[campo] === val).map(r => r.m2);
+    return { etq, med: v.length ? cuantil(ord(v), 0.5) : 0, n: v.length };
+  };
+  const cats = [
+    grupo("zona", "Urbano", "Urbano"),
+    grupo("zona", "Rural", "Rural"),
+    grupo("forma", "Plano", "Plano"),
+    grupo("forma", "Irregular", "Irregular"),
+    grupo("alcantarillado", "Si", "Con alcantarillado"),
+    grupo("alcantarillado", "No", "Sin alcantarillado"),
+    grupo("servicios", "Si", "Con servicios"),
+    grupo("servicios", "No", "Sin servicios"),
+  ];
+
+  dibujar("g-categorias", {
+    type: "bar",
+    data: {
+      labels: cats.map(c => `${c.etq} (${c.n})`),
+      datasets: [{
+        data: cats.map(c => c.med),
+        backgroundColor: ["#2a78d6", "#7cb0ea", "#18a37e", "#8ad1be", "#eb6834", "#f3a98a", "#8d5ad6", "#c4a8eb"],
+      }],
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: i => `Mediana: ${usd2(i.raw)}/m²` } },
+      },
+      scales: { x: { beginAtZero: true, title: { display: true, text: "USD / m²" } } },
+    },
+  });
+
+  const medUrb = cats[0].med, medRur = cats[1].med;
+  const medPlano = cats[2].med;
+  document.getElementById("conc-categorias").innerHTML = `<strong>Conclusión por atributos físicos:</strong> Los terrenos <b>urbanos</b> (${usd2(medUrb)}/m²) superan ampliamente a los <b>rurales</b> (${usd2(medRur)}/m²). Asimismo, la topografía <b>plana</b> (${usd2(medPlano)}/m²) y la disponibilidad de alcantarillado (${usd2(cats[4].med)}/m²) incrementan significativamente el valor unitario del suelo.`;
+}
+
+// Covarianza, Pearson y Diagramas de Dispersión
+function renderDispersionYCorrelacion(rows, m) {
+  const kpiEl = document.getElementById("kpis-correlacion");
+  const concEl = document.getElementById("conc-correlacion");
+
+  if (!m) {
+    kpiEl.innerHTML = `<div class="kpi"><small>Estado</small><b>Datos insuficientes (n < 2)</b></div>`;
+    dibujar("g-dispersion-xy", { type: "scatter", data: { datasets: [] } });
+    dibujar("g-dispersion", { type: "scatter", data: { datasets: [] } });
+    concEl.innerHTML = `<strong>Conclusión de asociación:</strong> Se requieren al menos 2 terrenos para calcular covarianza y correlación.`;
+    return;
+  }
+
+  const absR = Math.abs(m.r);
+  const fuerza = absR >= 0.8 ? "Muy fuerte" : absR >= 0.6 ? "Fuerte" : absR >= 0.4 ? "Moderada" : absR >= 0.2 ? "Débil" : "Muy débil / nula";
+  const dir = m.r >= 0 ? "Positiva (directa)" : "Negativa (inversa)";
+
+  kpiEl.innerHTML = `
+    <div class="kpi"><small>Covarianza Muestral ($S_{xy}$)</small><b>${num(m.covMuestral)}</b></div>
+    <div class="kpi"><small>Correlación de Pearson ($r$)</small><b>${num4(m.r)}</b></div>
+    <div class="kpi"><small>Dirección de Asociación</small><b>${dir}</b></div>
+    <div class="kpi"><small>Intensidad Lineal</small><b>${fuerza}</b></div>
+  `;
+
+  const grupos = new Map();
+  for (const r of rows) {
+    if (!grupos.has(r.parroquia)) grupos.set(r.parroquia, []);
+    grupos.get(r.parroquia).push({ x: r.metraje, y: r.valor, r });
+  }
+
+  dibujar("g-dispersion-xy", {
+    type: "scatter",
+    data: {
+      datasets: [...grupos.entries()].map(([parr, data]) => ({
+        label: parr,
+        data,
+        backgroundColor: COLOR_PARR.get(parr) + "bb",
+        pointRadius: 5,
+      })),
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom", labels: { boxWidth: 10 } },
+        tooltip: {
+          callbacks: {
+            label: i => {
+              const d = i.raw.r;
+              return `${d.parroquia} (#${d.id}): ${num(d.metraje)} m² → ${usd(d.valor)}`;
+            },
+          },
+        },
+      },
+      scales: {
+        x: { title: { display: true, text: "Variable Explicativa X: Metraje (m²)" } },
+        y: { title: { display: true, text: "Variable Respuesta Y: Valor (USD)" }, ticks: { callback: v => "$" + fmtInt.format(v / 1000) + "k" } },
+      },
+    },
+  });
+
+  const gruposLog = new Map();
+  for (const r of rows) {
+    if (!gruposLog.has(r.parroquia)) gruposLog.set(r.parroquia, []);
+    gruposLog.get(r.parroquia).push({ x: r.metraje, y: r.m2, r });
+  }
+
+  dibujar("g-dispersion", {
+    type: "scatter",
+    data: {
+      datasets: [...gruposLog.entries()].map(([parr, data]) => ({
+        label: parr,
+        data,
+        backgroundColor: COLOR_PARR.get(parr) + "bb",
+        pointRadius: 5,
+      })),
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom", labels: { boxWidth: 10 } },
+        tooltip: {
+          callbacks: {
+            label: i => {
+              const d = i.raw.r;
+              return `${d.parroquia} (#${d.id}): ${num(d.metraje)} m² · ${usd2(d.m2)}/m²`;
+            },
+          },
+        },
+      },
+      scales: {
+        x: { type: "logarithmic", title: { display: true, text: "Metraje (m², escala log)" } },
+        y: { type: "logarithmic", title: { display: true, text: "USD / m² (escala log)" } },
+      },
+    },
+  });
+
+  concEl.innerHTML = `<strong>Conclusión de covarianza y asociación:</strong> La covarianza positiva ($S_{xy} = ${num(m.covMuestral)}$) y el coeficiente de correlación de Pearson ($r = ${num4(m.r)}$) confirman una asociación lineal <b>${fuerza.toLowerCase()} y ${dir.toLowerCase()}</b> entre el metraje y el valor total del terreno: a mayor superficie, mayor precio global. Simultáneamente, el gráfico logarítmico muestra una pendiente descendente en el precio por $\\text{m}^2$, evidenciando economías de escala (el costo unitario disminuye en lotes muy extensos).`;
+}
+
+// Regresión Lineal, EMC, Residuos y Comparación por Parroquia
+function resumenParroquias() {
+  const porParr = new Map();
+  for (const r of TERRENOS) {
+    if (estado.zona && r.zona !== estado.zona) continue;
+    if (estado.forma && r.forma !== estado.forma) continue;
+    if (estado.alcantarillado && r.alcantarillado !== estado.alcantarillado) continue;
+    if (estado.servicios && r.servicios !== estado.servicios) continue;
+    if (estado.atipicos && r.m2 > LIMITE_ATIPICOS) continue;
+    if (estado.pAplicar) {
+      if (estado.pMin !== null && r.valor < estado.pMin) continue;
+      if (estado.pMax !== null && r.valor > estado.pMax) continue;
+    }
+    if (!porParr.has(r.parroquia)) porParr.set(r.parroquia, []);
+    porParr.get(r.parroquia).push(r);
+  }
+  const lista = [];
+  for (const [parr, rows] of porParr) {
+    const m = regresion(rows);
+    if (m && m.n >= 3) lista.push({ parr, ...m });
+  }
+  return lista;
+}
+
+const STAT_CATS = [
+  { id: "all", label: "Todos" },
+  { id: "modelo", label: "Modelo y ajuste" },
+  { id: "error", label: "Error Medio Cuadrático (EMC) y Residuos" },
+  { id: "xy", label: "Variables X e Y" },
+];
+
+function buildStats(m) {
+  const { n, mx, my, Sxx, Syy, Sxy, covMuestral, theta0, theta1, r, r2, sse, emc, remc, ema, se, seT0, seT1, jMin } = m;
+  const ssr = Math.max(0, Syy - sse);
+  const sdx = Math.sqrt(Sxx / (n - 1));
+  const sdy = Math.sqrt(Syy / (n - 1));
+  const df = n - 2;
+  const fStat = df > 0 && sse > 0 ? ssr / (sse / df) : NaN;
+  const t1 = seT1 > 0 ? theta1 / seT1 : NaN;
+
+  return [
+    { id: "theta0", cat: "modelo", g: "Parámetros del modelo", name: "θ₀ (intercepto)", val: fPrecio(theta0),
+      desc: "Valor estimado cuando Metraje = 0 m².",
+      formula: "θ₀ = ȳ − θ₁ · x̄",
+      calc: `${fPrecio(my)} − ${fNum(theta1, 4)} · ${fNum(mx, 2)} = ${fPrecio(theta0)}` },
+    { id: "theta1", cat: "modelo", g: "Parámetros del modelo", name: "θ₁ (pendiente)", val: fPrecio(theta1) + " / m²",
+      desc: "Cambio en el valor (USD) por cada m² adicional.",
+      formula: "θ₁ = Sxy / Sxx",
+      calc: `${fNum(Sxy, 0)} / ${fNum(Sxx, 0)} = ${fNum(theta1, 4)} USD/m²` },
+    { id: "r", cat: "modelo", g: "Ajuste y asociación", name: "R de Pearson (r)", val: fNum(r, 4),
+      desc: "Correlación lineal entre Metraje y Valor (−1 a 1).",
+      formula: "r = Sxy / √(Sxx · Syy)",
+      calc: `${fNum(Sxy, 0)} / √(${fNum(Sxx, 0)} · ${fNum(Syy, 0)}) = ${fNum(r, 4)}` },
+    { id: "r2", cat: "modelo", g: "Ajuste y asociación", name: "R² (determinación)", val: fNum(r2, 4) + ` (${fNum(r2 * 100, 1)}%)`,
+      desc: "Proporción de la varianza del Valor explicada por el Metraje.",
+      formula: "R² = r² = SSR / Syy",
+      calc: `${fNum(r, 4)}² = ${fNum(r2, 4)}` },
+    { id: "cov", cat: "modelo", g: "Ajuste y asociación", name: "Covarianza muestral (Sxy)", val: fNum(covMuestral, 2),
+      desc: "Variación conjunta entre metraje y precio.",
+      formula: "Cov(X,Y) = Sxy / (n − 1)",
+      calc: `${fNum(Sxy, 0)} / ${n - 1} = ${fNum(covMuestral, 2)}` },
+    { id: "emc", cat: "error", g: "Error Medio Cuadrático y Residuos", name: "EMC (Error Medio Cuadrático / MSE)", val: fNum(emc, 0) + " USD²",
+      desc: "Promedio de los errores al cuadrado entre valor real y predicho.",
+      formula: "EMC = SSE / n = (1/n) · Σ(yᵢ − ŷᵢ)²",
+      calc: `${fNum(sse, 0)} / ${n} = ${fNum(emc, 2)} USD²` },
+    { id: "remc", cat: "error", g: "Error Medio Cuadrático y Residuos", name: "REMC (Raíz del EMC / RMSE)", val: fPrecio(remc),
+      desc: "Error cuadrático promedio expresado en dólares (USD).",
+      formula: "REMC = √EMC",
+      calc: `√${fNum(emc, 0)} = ${fPrecio(remc)}` },
+    { id: "ema", cat: "error", g: "Error Medio Cuadrático y Residuos", name: "EMA (Error Medio Absoluto)", val: fPrecio(ema),
+      desc: "Promedio de las diferencias absolutas |yᵢ − ŷᵢ|.",
+      formula: "EMA = (1/n) · Σ|yᵢ − ŷᵢ|",
+      calc: `Promedio de |residuos| = ${fPrecio(ema)}` },
+    { id: "jmin", cat: "error", g: "Error Medio Cuadrático y Residuos", name: "Costo mínimo J(θ₀, θ₁)", val: fNum(jMin, 0),
+      desc: "Mínimo global de la superficie 3D (equivale a EMC / 2).",
+      formula: "J = SSE / (2n) = EMC / 2",
+      calc: `${fNum(sse, 0)} / (2 · ${n}) = ${fNum(jMin, 2)}` },
+    { id: "se", cat: "error", g: "Error Medio Cuadrático y Residuos", name: "Error estándar residual (sₑ)", val: fPrecio(se),
+      desc: "Desviación típica de los residuos con n − 2 grados de libertad.",
+      formula: "sₑ = √(SSE / (n − 2))",
+      calc: `√(${fNum(sse, 0)} / ${df}) = ${fPrecio(se)}` },
+    { id: "t1", cat: "error", g: "Error Medio Cuadrático y Residuos", name: "Estadístico t de θ₁", val: fNum(t1, 3),
+      desc: "Significancia estadística de la pendiente.",
+      formula: "t = θ₁ / SE(θ₁)",
+      calc: `${fNum(theta1, 4)} / ${fNum(seT1, 4)} = ${fNum(t1, 3)}` },
+    { id: "f", cat: "error", g: "Error Medio Cuadrático y Residuos", name: "Estadístico F", val: fNum(fStat, 2),
+      desc: "Significancia global del modelo lineal.",
+      formula: "F = SSR / (SSE / (n − 2))",
+      calc: `${fNum(ssr, 0)} / (${fNum(sse, 0)} / ${df}) = ${fNum(fStat, 2)}` },
+    { id: "mx", cat: "xy", g: "Variables X e Y", name: "Media de Metraje (x̄)", val: fNum(mx, 2) + " m²",
+      desc: "Promedio de superficie (X).", formula: "x̄ = Σxᵢ / n", calc: `${fNum(mx, 2)} m²` },
+    { id: "my", cat: "xy", g: "Variables X e Y", name: "Media de Valor (ȳ)", val: fPrecio(my),
+      desc: "Promedio de precio (Y).", formula: "ȳ = Σyᵢ / n", calc: fPrecio(my) },
+    { id: "sdx", cat: "xy", g: "Variables X e Y", name: "Desviación estándar X (sₓ)", val: fNum(sdx, 2) + " m²",
+      desc: "Dispersión del metraje.", formula: "sₓ = √(Sxx / (n − 1))", calc: `${fNum(sdx, 2)} m²` },
+    { id: "sdy", cat: "xy", g: "Variables X e Y", name: "Desviación estándar Y (sᵧ)", val: fPrecio(sdy),
+      desc: "Dispersión del valor.", formula: "sᵧ = √(Syy / (n − 1))", calc: fPrecio(sdy) },
+  ];
+}
+
+function renderStatDetail(stats) {
+  const box = document.getElementById("statDetail");
+  const s = stats.find(x => x.id === est.selStat);
+  if (!s) {
+    box.className = "stat-detail empty";
+    box.textContent = "Selecciona cualquier estadístico o tarjeta KPI para inspeccionar su fórmula paso a paso.";
+    return;
+  }
+  box.className = "stat-detail";
+  box.innerHTML = `<strong>${s.name} = ${s.val}</strong> · ${s.desc}<br>
+    <code>Fórmula: ${s.formula}</code> &nbsp;→&nbsp; <code>Cálculo: ${s.calc}</code>`;
+}
+
+function renderRegStats(m) {
+  const stats = buildStats(m);
+  if (est.selStat && !stats.some(s => s.id === est.selStat)) est.selStat = null;
+
+  const tabs = document.getElementById("statTabs");
+  tabs.innerHTML = STAT_CATS.map(c =>
+    `<button type="button" class="${est.statCat === c.id ? "btn-activo" : ""}" data-cat="${c.id}">${c.label}</button>`
+  ).join("");
+  tabs.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    est.statCat = b.dataset.cat;
+    renderRegStats(m);
+  }));
+
+  const filtrados = est.statCat === "all" ? stats : stats.filter(s => s.cat === est.statCat);
+  let html = `<thead><tr><th class="l">Estadístico</th><th>Valor</th><th class="l">Interpretación</th></tr></thead><tbody>`;
+  let grp = "";
+  for (const s of filtrados) {
+    if (s.g !== grp) {
+      grp = s.g;
+      html += `<tr class="tgrp"><td colspan="3">${grp}</td></tr>`;
+    }
+    html += `<tr data-s="${s.id}" class="${est.selStat === s.id ? "sel" : ""}">
+      <td class="l">${s.name}</td><td>${s.val}</td><td class="l wrapcol">${s.desc}</td></tr>`;
+  }
+  html += `</tbody>`;
+  const tbl = document.getElementById("regStats");
+  tbl.innerHTML = html;
+  tbl.querySelectorAll("tbody tr[data-s]").forEach(tr => tr.addEventListener("click", () => {
+    est.selStat = est.selStat === tr.dataset.s ? null : tr.dataset.s;
+    renderRegStats(m);
+  }));
+  renderStatDetail(stats);
+}
+
+function renderRegresion(rows) {
+  const m = regresion(rows);
+  est.m = m;
+  const eq = document.getElementById("regEq");
+  const kpis = document.getElementById("kpisReg");
+  const concReg = document.getElementById("conc-regresion");
+
+  if (!m) {
+    eq.textContent = "Se necesitan al menos 2 terrenos con metraje y valor válidos para ajustar la regresión.";
+    kpis.innerHTML = "";
+    document.getElementById("r2fill").style.width = "0";
+    document.getElementById("r2label").textContent = "";
+    document.getElementById("regStats").innerHTML = "";
+    document.getElementById("statTabs").innerHTML = "";
+    document.getElementById("statDetail").textContent = "";
+    dibujar("cReg", { type: "scatter", data: { datasets: [] } });
+    dibujar("cResiduos", { type: "scatter", data: { datasets: [] } });
+    concReg.innerHTML = `<strong>Conclusión de regresión y EMC:</strong> Datos insuficientes para construir el modelo.`;
+    return;
+  }
+
+  const signo = m.theta1 >= 0 ? "+" : "−";
+  eq.textContent = `Ecuación del Modelo: Valor estimado (Ŷ) = ${fPrecio(m.theta0)} ${signo} ${fPrecio(Math.abs(m.theta1))} × Metraje (X)    (n = ${m.n})`;
+
+  const pctR2 = Math.min(100, Math.max(0, m.r2 * 100));
+  document.getElementById("r2fill").style.width = pctR2.toFixed(1) + "%";
+  document.getElementById("r2label").textContent =
+    `Coeficiente de determinación R² = ${fNum(m.r2, 4)}: el metraje explica el ${fNum(pctR2, 1)}% de la variabilidad del precio.`;
+
+  const cards = [
+    ["theta0", "Intercepto (θ₀)", fPrecio(m.theta0)],
+    ["theta1", "Pendiente (θ₁)", fPrecio(m.theta1) + " / m²"],
+    ["r2", "Determinación (R²)", fNum(m.r2, 4)],
+    ["emc", "Error Medio Cuadrático (EMC)", fNum(m.emc, 0)],
+    ["remc", "Raíz del EMC (REMC)", fPrecio(m.remc)],
+    ["ema", "Error Medio Absoluto", fPrecio(m.ema)],
+    ["jmin", "Costo mínimo J(θ₀,θ₁)", fNum(m.jMin, 0)],
+    ["se", "Error estándar residual", fPrecio(m.se)],
+  ];
+  kpis.innerHTML = cards.map(([id, k, v]) =>
+    `<div class="kpi click" data-s="${id}" title="Ver cálculo paso a paso"><small>${k}</small><b>${v}</b></div>`
+  ).join("");
+  kpis.querySelectorAll(".kpi[data-s]").forEach(el => el.addEventListener("click", () => {
+    est.selStat = el.dataset.s;
+    renderRegStats(m);
+    document.getElementById("statDetail").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }));
+
+  est.t0 = m.theta0;
+  est.t1 = m.theta1;
+  renderRegStats(m);
+  renderGraficoRegresion();
+  renderGraficoResiduos(m);
+
+  const resPos = m.predicciones.filter(p => p.residuo > 0).length;
+  const resNeg = m.n - resPos;
+  const capPred = m.r2 >= 0.7 ? "alta capacidad predictiva" : m.r2 >= 0.4 ? "capacidad predictiva moderada" : "capacidad predictiva limitada (alta influencia de ubicación/servicios)";
+  concReg.innerHTML = `<strong>Conclusión de regresión lineal, EMC y residuos:</strong> Cada metro cuadrado adicional incrementa el precio esperado en <b>${fPrecio(m.theta1)}</b> (pendiente $\\theta_1$), partiendo de un valor base $\\theta_0 = ${fPrecio(m.theta0)}$. El modelo alcanza un $R^2 = ${fNum(m.r2, 4)}$ (<b>${capPred}</b>). El <b>Error Medio Cuadrático (EMC)</b> es de <b>${fNum(m.emc, 0)} $\\text{USD}^2$</b>, lo que equivale a un error cuadrático típico de <b>${fPrecio(m.remc)} (REMC)</b>. En el análisis de residuos se observan <b>${resPos} terrenos subestimados</b> ($e_i > 0$, precio real mayor al predicho) y <b>${resNeg} sobreestimados</b> ($e_i < 0$), notándose mayor dispersión de errores en terrenos de gran metraje (heterocedasticidad propia del mercado inmobiliario).`;
+}
+
+function renderGraficoRegresion() {
+  const m = est.m;
+  if (!m) return;
+  const xs = m.pts.map(p => p.metraje);
+  const xMin = Math.min(...xs), xMax = Math.max(...xs);
+  const lineaOpt = [{ x: xMin, y: m.theta0 + m.theta1 * xMin }, { x: xMax, y: m.theta0 + m.theta1 * xMax }];
+  const lineaTest = [{ x: xMin, y: est.t0 + est.t1 * xMin }, { x: xMax, y: est.t0 + est.t1 * xMax }];
+
+  dibujar("cReg", {
+    type: "scatter",
+    data: {
+      datasets: [
+        {
+          label: "Terrenos observados (X, Y)",
+          data: m.pts.map(p => ({ x: p.metraje, y: p.valor, parr: p.parroquia, id: p.id })),
+          backgroundColor: "rgba(42, 120, 214, 0.50)",
+          borderColor: "#2a78d6",
+          pointRadius: 4.5,
+        },
+        {
+          type: "line",
+          label: "Recta MCO óptima (Ŷ = θ₀ + θ₁X)",
+          data: lineaOpt,
+          borderColor: "#0d366b",
+          borderWidth: 2.5,
+          pointRadius: 0,
+        },
+        {
+          type: "line",
+          label: "Recta de prueba (Parámetros 3D)",
+          data: lineaTest,
+          borderColor: "#eb6834",
+          borderWidth: 2,
+          borderDash: [6, 4],
+          pointRadius: 0,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      plugins: {
+        legend: { position: "bottom", labels: { boxWidth: 12 } },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const r = ctx.raw;
+              return r.parr
+                ? `${r.parr} (#${r.id}): ${fNum(r.x, 0)} m² → ${fPrecio(r.y)}`
+                : `${ctx.dataset.label}: ${fPrecio(r.y)}`;
+            },
+          },
+        },
+      },
+      scales: {
+        x: { title: { display: true, text: "Metraje X (m²)" } },
+        y: { title: { display: true, text: "Valor Y (USD)" }, ticks: { callback: v => "$" + fmtInt.format(v / 1000) + "k" } },
+      },
+    },
+  });
+}
+
+function renderGraficoResiduos(m) {
+  if (!m) return;
+  const xs = m.predicciones.map(p => p.yhat);
+  const xMin = Math.min(...xs), xMax = Math.max(...xs);
+
+  dibujar("cResiduos", {
+    type: "scatter",
+    data: {
+      datasets: [
+        {
+          label: "Residuos (eᵢ = Yᵢ − Ŷᵢ)",
+          data: m.predicciones.map(p => ({ x: p.yhat, y: p.residuo, info: p })),
+          backgroundColor: m.predicciones.map(p => p.residuo >= 0 ? "rgba(24, 163, 126, 0.65)" : "rgba(235, 104, 52, 0.65)"),
+          borderColor: m.predicciones.map(p => p.residuo >= 0 ? "#18a37e" : "#eb6834"),
+          pointRadius: 4.5,
+        },
+        {
+          type: "line",
+          label: "Error cero (e = 0)",
+          data: [{ x: xMin, y: 0 }, { x: xMax, y: 0 }],
+          borderColor: "#17201c",
+          borderWidth: 1.5,
+          borderDash: [5, 5],
+          pointRadius: 0,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom", labels: { boxWidth: 12 } },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const p = ctx.raw.info;
+              if (!p) return "Línea base error = 0";
+              return `${p.parroquia} (#${p.id}): Predicho ${usd(p.yhat)} | Real ${usd(p.y)} | Residuo ${usd(p.residuo)}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: { title: { display: true, text: "Valor Predicho Ŷ (USD)" }, ticks: { callback: v => "$" + fmtInt.format(v / 1000) + "k" } },
+        y: { title: { display: true, text: "Residuo eᵢ (USD)" }, ticks: { callback: v => "$" + fmtInt.format(v / 1000) + "k" } }
+      }
+    }
+  });
+}
+
+function toggleParroquia(p) {
+  estado.parroquia = estado.parroquia === p ? "" : p;
+  document.getElementById("f-parroquia").value = estado.parroquia;
+  actualizar();
+}
+
+function renderBarrasReg() {
+  const lista = resumenParroquias();
+  const sel = estado.parroquia;
+  const bar = (canvasId, datos, acc, fmt) => {
+    const ordDatos = [...datos].sort((a, b) => acc(b) - acc(a));
+    dibujar(canvasId, {
+      type: "bar",
+      data: {
+        labels: ordDatos.map(d => `${d.parr} (${d.n})`),
+        datasets: [{
+          data: ordDatos.map(acc),
+          backgroundColor: ordDatos.map(d => d.parr === sel ? "#eb6834" : "#2a78d6"),
+        }],
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        onClick: (_, els) => { if (els.length) toggleParroquia(ordDatos[els[0].index].parr); },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => fmt(c.raw) } } },
+        scales: { x: { beginAtZero: canvasId !== "cTheta0" } },
+      },
+    });
+  };
+  bar("cR", lista, d => d.r, v => "R = " + fNum(v, 4));
+  bar("cR2", lista, d => d.r2, v => "R² = " + fNum(v, 4) + ` (${fNum(v * 100, 1)}%)`);
+  bar("cTheta0", lista, d => d.theta0, v => "θ₀ = " + fPrecio(v));
+  bar("cTheta1", lista, d => d.theta1, v => "θ₁ = " + fPrecio(v) + " / m²");
+
+  if (lista.length) {
+    const mejorR2 = [...lista].sort((a, b) => b.r2 - a.r2)[0];
+    const mayorT1 = [...lista].sort((a, b) => b.theta1 - a.theta1)[0];
+    document.getElementById("conc-r-parroquias").innerHTML = `<strong>Conclusión de ajuste por parroquia:</strong> <b>${mejorR2.parr}</b> presenta el mejor ajuste lineal ($R = ${fNum(mejorR2.r, 4)}$, $R^2 = ${fNum(mejorR2.r2 * 100, 1)}\\%$), lo que indica que en dicha parroquia el tamaño del lote es el determinante principal del precio.`;
+    document.getElementById("conc-thetas-parroquias").innerHTML = `<strong>Conclusión de parámetros marginales por parroquia:</strong> La mayor pendiente marginal ($\\theta_1$) se registra en <b>${mayorT1.parr}</b> con <b>${fPrecio(mayorT1.theta1)}/$\\text{m}^2$</b> adicionales, reflejando la alta plusvalía del suelo en esa zona.`;
+  }
+
+  const dir = est.sortDir;
+  const col = est.sortCol;
+  const ordTabla = [...lista].sort((a, b) => {
+    if (col === "parr") return a.parr.localeCompare(b.parr) * dir;
+    return ((a[col] ?? -Infinity) - (b[col] ?? -Infinity)) * dir;
+  });
+  const cols = [
+    ["parr", "Parroquia", "l"],
+    ["n", "n"],
+    ["r", "R"],
+    ["r2", "R²"],
+    ["theta0", "θ₀ (intercepto)"],
+    ["theta1", "θ₁ (USD/m²)"],
+    ["emc", "EMC (USD²)"],
+    ["remc", "REMC (USD)"],
+  ];
+  const tbl = document.getElementById("regParr");
+  tbl.innerHTML = `<thead><tr>${cols.map(([k, t, cl]) => {
+    const fl = col === k ? (dir > 0 ? " ▲" : " ▼") : "";
+    return `<th class="${cl || ""}" data-sort="${k}">${t}${fl}</th>`;
+  }).join("")}</tr></thead><tbody>${ordTabla.map(d => `
+    <tr data-p="${d.parr}" class="${d.parr === sel ? "sel" : ""}">
+      <td class="l">${d.parr}</td>
+      <td>${d.n}</td>
+      <td>${fNum(d.r, 4)}</td>
+      <td>${fNum(d.r2, 4)}</td>
+      <td>${fPrecio(d.theta0)}</td>
+      <td>${fPrecio(d.theta1)}</td>
+      <td>${fNum(d.emc, 0)}</td>
+      <td>${fPrecio(d.remc)}</td>
+    </tr>`).join("")}</tbody>`;
+  tbl.querySelectorAll("th[data-sort]").forEach(th => th.addEventListener("click", () => {
+    const k = th.dataset.sort;
+    if (est.sortCol === k) est.sortDir *= -1;
+    else { est.sortCol = k; est.sortDir = k === "parr" ? 1 : -1; }
+    renderBarrasReg();
+  }));
+  tbl.querySelectorAll("tbody tr").forEach(tr => tr.addEventListener("click", () => toggleParroquia(tr.dataset.p)));
+}
+
+// Superficie 3D y Función de Costo Interactiva
+let slice0Chart = null, slice1Chart = null;
+let rng0 = [0, 1], rng1 = [0, 1];
+
+function ejesCosto() {
+  const m = est.m;
+  const k = est.k;
+  const span0 = Math.max(Number.isFinite(m.seT0) ? m.seT0 * k : 0, Math.abs(m.theta0) * 0.6, 5000);
+  const span1 = Math.max(Number.isFinite(m.seT1) ? m.seT1 * k : 0, Math.abs(m.theta1) * 0.6, 15);
+  rng0 = [m.theta0 - span0, m.theta0 + span0];
+  rng1 = [m.theta1 - span1, m.theta1 + span1];
+}
+
+function sincSliders() {
+  const s0 = document.getElementById("rngT0");
+  const s1 = document.getElementById("rngT1");
+  s0.min = rng0[0]; s0.max = rng0[1]; s0.step = (rng0[1] - rng0[0]) / 200; s0.value = est.t0;
+  s1.min = rng1[0]; s1.max = rng1[1]; s1.step = (rng1[1] - rng1[0]) / 200; s1.value = est.t1;
+  document.getElementById("t0Val").textContent = fPrecio(est.t0);
+  document.getElementById("t1Val").textContent = fPrecio(est.t1) + " / m²";
+}
+
+function moverPrueba(t0, t1, recentrar) {
+  est.t0 = Math.min(rng0[1], Math.max(rng0[0], t0));
+  est.t1 = Math.min(rng1[1], Math.max(rng1[0], t1));
+  sincSliders();
+  actualizarReadout();
+  renderGraficoRegresion();
+  renderCortes();
+  if (typeof Plotly !== "undefined" && document.getElementById("plot3d").data) {
+    const j = costoJ(est.m.pts, est.t0, est.t1);
+    Plotly.restyle("plot3d", { x: [[est.t0]], y: [[est.t1]], z: [[j]] }, [2]);
+    if (recentrar) {
+      Plotly.relayout("plot3d", { "scene.xaxis.range": rng0, "scene.yaxis.range": rng1 });
+    }
+  }
+}
+
+function actualizarReadout() {
+  const m = est.m;
+  const j = costoJ(m.pts, est.t0, est.t1);
+  const emcActual = j * 2;
+  const ratio = m.jMin > 0 ? j / m.jMin : 1;
+  document.getElementById("readout3d").innerHTML = `
+    <div class="kpi"><small>Costo de prueba J(θ₀, θ₁)</small><b>${fNum(j, 0)}</b></div>
+    <div class="kpi"><small>Mínimo global J(θ̂₀, θ̂₁)</small><b>${fNum(m.jMin, 0)}</b></div>
+    <div class="kpi"><small>EMC con parámetros prueba</small><b>${fNum(emcActual, 0)} USD²</b></div>
+    <div class="kpi"><small>Incremento vs. óptimo</small><b>${fNum(ratio, 2)}×</b></div>
+    <div class="kpi"><small>Parámetros óptimos (MCO)</small><b style="font-size:0.92rem;">θ₀=${fPrecio(m.theta0)} | θ₁=${fPrecio(m.theta1)}</b></div>`;
+
+  const esOptimo = Math.abs(ratio - 1) < 0.005;
+  document.getElementById("conc-costo").innerHTML = `<strong>Conclusión de optimización y función de costo:</strong> La superficie convexa $J(\\theta_0, \\theta_1)$ garantiza un único mínimo global alcanzado en <b>$\\theta_0 = ${fPrecio(m.theta0)}$</b> y <b>$\\theta_1 = ${fPrecio(m.theta1)}/\\text{m}^2$</b>, donde el costo se minimiza a <b>$J = ${fNum(m.jMin, 0)}$</b> (equivalente a $\\text{EMC} = ${fNum(m.emc, 0)}$). ${esOptimo ? "Actualmente los deslizadores se encuentran exactamente en el <b>punto óptimo global</b>." : `Con los parámetros de prueba actuales ($\\theta_0 = ${fPrecio(est.t0)}$, $\\theta_1 = ${fPrecio(est.t1)}$), el error cuadrático aumenta <b>${fNum(ratio, 2)} veces</b> respecto al óptimo.`}`;
+}
+
+function renderCortes() {
+  const m = est.m;
+  const N = 80;
+  const pts0 = [], pts1 = [];
+  for (let i = 0; i <= N; i++) {
+    const x0 = rng0[0] + (rng0[1] - rng0[0]) * (i / N);
+    const x1 = rng1[0] + (rng1[1] - rng1[0]) * (i / N);
+    pts0.push({ x: x0, y: costoJ(m.pts, x0, est.t1) });
+    pts1.push({ x: x1, y: costoJ(m.pts, est.t0, x1) });
+  }
+  const jCur = costoJ(m.pts, est.t0, est.t1);
+
+  const cfg = (pts, curX, optX, optY, labelX, onPick) => ({
+    type: "scatter",
+    data: {
+      datasets: [
+        { type: "line", label: "J", data: pts, borderColor: "#2a78d6", borderWidth: 2, pointRadius: 0 },
+        { label: "Prueba", data: [{ x: curX, y: jCur }], backgroundColor: "#eb6834", pointRadius: 6 },
+        { label: "Óptimo MCO", data: [{ x: optX, y: optY }], backgroundColor: "#e63946", pointStyle: "rectRot", pointRadius: 7 },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      onClick: (e, _, chart) => {
+        const pos = Chart.helpers.getRelativePosition(e, chart);
+        const v = chart.scales.x.getValueForPixel(pos.x);
+        if (Number.isFinite(v)) onPick(v);
+      },
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { type: "linear", title: { display: true, text: labelX }, ticks: { maxTicksLimit: 5 } },
+        y: { title: { display: true, text: "J" }, ticks: { maxTicksLimit: 5, callback: v => v.toExponential(1) } },
+      },
+    },
+  });
+
+  if (slice0Chart) slice0Chart.destroy();
+  if (slice1Chart) slice1Chart.destroy();
+  slice0Chart = new Chart(document.getElementById("cSlice0"),
+    cfg(pts0, est.t0, m.theta0, costoJ(m.pts, m.theta0, est.t1), "θ₀ (USD)", v => moverPrueba(v, est.t1, false)));
+  slice1Chart = new Chart(document.getElementById("cSlice1"),
+    cfg(pts1, est.t1, m.theta1, costoJ(m.pts, est.t0, m.theta1), "θ₁ (USD/m²)", v => moverPrueba(est.t0, v, false)));
+}
+
+function render3D() {
+  const m = est.m;
+  const host = document.getElementById("plot3d");
+  const msg = document.getElementById("plot3dMsg");
+  if (!m) {
+    host.style.display = "none";
+    msg.style.display = "block";
+    msg.textContent = "Se necesitan al menos 2 terrenos en la selección para trazar la superficie de costo.";
+    return;
+  }
+  ejesCosto();
+  sincSliders();
+  actualizarReadout();
+  renderCortes();
+
+  if (typeof Plotly === "undefined") {
+    host.style.display = "none";
+    msg.style.display = "block";
+    msg.textContent = "No se pudo cargar Plotly.js (se requiere conexión).";
+    return;
+  }
+  host.style.display = "block";
+  msg.style.display = "none";
+
+  const G = 42;
+  const x = Array.from({ length: G }, (_, i) => rng0[0] + (rng0[1] - rng0[0]) * (i / (G - 1)));
+  const y = Array.from({ length: G }, (_, j) => rng1[0] + (rng1[1] - rng1[0]) * (j / (G - 1)));
+  const z = y.map(t1 => x.map(t0 => costoJ(m.pts, t0, t1)));
+
+  const surf = {
+    type: "surface",
+    x, y, z,
+    colorscale: [[0, "#0d366b"], [0.22, "#2a78d6"], [0.55, "#6eb5ff"], [0.82, "#f4a261"], [1, "#eb6834"]],
+    colorbar: { title: { text: "J(θ₀, θ₁)" }, len: 0.72 },
+    contours: {
+      z: {
+        show: est.contours,
+        usecolormap: true,
+        highlightcolor: "#ffffff",
+        project: { z: est.contours },
+      },
+    },
+    hovertemplate: "θ₀: $%{x:,.0f}<br>θ₁: $%{y:,.2f}/m²<br>J: %{z:,.0f}<extra></extra>",
+  };
+  const opt = {
+    type: "scatter3d",
+    mode: "markers",
+    name: "Mínimo (MCO)",
+    x: [m.theta0], y: [m.theta1], z: [m.jMin],
+    marker: { size: 7, color: "#e63946", symbol: "diamond" },
+    hovertemplate: "Mínimo MCO<br>θ₀: $%{x:,.0f}<br>θ₁: $%{y:,.2f}/m²<br>J: %{z:,.0f}<extra></extra>",
+  };
+  const test = {
+    type: "scatter3d",
+    mode: "markers",
+    name: "Prueba",
+    x: [est.t0], y: [est.t1], z: [costoJ(m.pts, est.t0, est.t1)],
+    marker: { size: 6, color: "#eb6834" },
+    hovertemplate: "Prueba<br>θ₀: $%{x:,.0f}<br>θ₁: $%{y:,.2f}/m²<br>J: %{z:,.0f}<extra></extra>",
+  };
+
+  Plotly.react(host, [surf, opt, test], {
+    margin: { l: 0, r: 0, t: 10, b: 0 },
+    showlegend: false,
+    scene: {
+      xaxis: { title: "θ₀ (USD)", range: rng0 },
+      yaxis: { title: "θ₁ (USD/m²)", range: rng1 },
+      zaxis: { title: "Costo J(θ₀, θ₁)" },
+      camera: { eye: { x: 1.55, y: 1.55, z: 1.05 } },
+    },
+  }, { responsive: true, displaylogo: false });
+
+  host.removeAllListeners?.("plotly_click");
+  host.on("plotly_click", ev => {
+    const pt = ev?.points?.[0];
+    if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) moverPrueba(pt.x, pt.y, false);
+  });
+}
+
+// Conclusiones Generales Sustentadas
+function renderConclusionesGenerales(rows) {
+  const el = document.getElementById("lista-conclusiones-finales");
+  const m = est.m;
+  const val = resumen(rows.map(r => r.valor));
+  const met = resumen(rows.map(r => r.metraje));
+  const m2 = resumen(rows.map(r => r.m2));
+
+  if (!rows.length || !m) {
+    el.innerHTML = `<p>Selecciona un conjunto de terrenos con al menos 2 registros para generar las conclusiones sustentadas.</p>`;
+    return;
+  }
+
+  const fuerzaR = Math.abs(m.r) >= 0.7 ? "fuerte" : Math.abs(m.r) >= 0.4 ? "moderada" : "débil";
+
+  el.innerHTML = `
+    <ul>
+      <li><b>1. Comportamiento descriptivo y asimetría del mercado:</b> En la muestra analizada ($n = ${rows.length}$), el precio total tiene una mediana de <b>${usd(val.mediana)}</b> (media de <b>${usd(val.media)}</b>) y el metraje una mediana de <b>${num(met.mediana)} $\\text{m}^2$</b> (media de <b>${num(met.media)} $\\text{m}^2$</b>). La superioridad de las medias sobre las medianas confirma una distribución asimétrica positiva con presencia de macro-lotes de alto valor.</li>
+      <li><b>2. Alta dispersión relativa:</b> Los coeficientes de variación alcanzan <b>${num2(met.cv)}%</b> en metraje ($s = ${num2(met.sd)}\\text{ m}^2$) y <b>${num2(val.cv)}%</b> en valor económico ($s = ${usd2(val.sd)}$), demostrando que el mercado inmobiliario de Cuenca y su área de influencia combina desde pequeños lotes urbanos hasta grandes extensiones rurales.</li>
+      <li><b>3. Asociación lineal y pendiente marginal:</b> Existe una correlación de Pearson <b>${fuerzaR} y positiva ($r = ${num4(m.r)}$)</b> con una covarianza muestral de <b>${num(m.covMuestral)}</b>. Mediante regresión lineal simple ($\\hat{Y} = ${fPrecio(m.theta0)} + ${fPrecio(m.theta1)}X$), se determina que cada metro cuadrado adicional aporta en promedio <b>${fPrecio(m.theta1)}</b> al valor total, explicando el <b>${num2(m.r2 * 100)}%</b> ($R^2 = ${num4(m.r2)}$) de la variabilidad de los precios.</li>
+      <li><b>4. Evaluación del error y capacidad predictiva:</b> El modelo óptimo obtenido minimiza la función de costo a $J = ${fNum(m.jMin, 0)}$ con un <b>Error Medio Cuadrático (EMC) de ${fNum(m.emc, 0)} $\\text{USD}^2$</b> (REMC = <b>${fPrecio(m.remc)}</b>). El análisis de residuos revela que, si bien el metraje es un predictor fundamental, el error restante responde a factores cualitativos y geográficos como la parroquia (mediana de ${usd2(m2.mediana)}/$\\text{m}^2$), la condición urbana/rural y el acceso a servicios básicos.</li>
+    </ul>
+  `;
+}
+
+// Tabla de detalle
+function renderDetalle(rows) {
+  const filas = [...rows].sort((a, b) => a.valor - b.valor);
+  document.getElementById("detalle").innerHTML = `
+    <thead><tr>
+      <th>ID</th><th>Parroquia</th><th>Zona</th><th>Forma</th>
+      <th>Alcant.</th><th>Servicios</th><th>Metraje X (m²)</th><th>Valor Y (USD)</th><th>USD/m²</th>
+    </tr></thead>
+    <tbody>${filas.map(r => `<tr>
+      <td>${r.id}</td><td>${r.parroquia}</td><td>${r.zona}</td><td>${r.forma}</td>
+      <td>${r.alcantarillado}</td><td>${r.servicios}</td>
+      <td>${num2(r.metraje)}</td><td><strong>${usd(r.valor)}</strong></td><td>${usd2(r.m2)}</td>
+    </tr>`).join("")}</tbody>`;
+}
+
+function actualizar() {
+  actualizarPresupuesto();
+  const rows = filtrar();
+  pintarMapa();
+  renderEstadisticos(rows);
+  renderGraficosDispersion(rows);
+  renderDistribucion(rows);
+  renderBarras(rows);
+  const m = regresion(rows);
+  renderDispersionYCorrelacion(rows, m);
+  renderRegresion(rows);
+  renderBarrasReg();
+  render3D();
+  renderConclusionesGenerales(rows);
+  renderDetalle(rows);
+  if (window.MathJax && window.MathJax.typesetPromise) {
+    window.MathJax.typesetPromise().catch(() => {});
+  }
+}
+
+// Eventos de superficie 3D
+document.getElementById("rngK").addEventListener("input", e => {
+  est.k = Number(e.target.value);
+  document.getElementById("kVal").textContent = est.k;
+  if (est.m) render3D();
+});
+document.getElementById("rngT0").addEventListener("input", e => {
+  if (est.m) moverPrueba(Number(e.target.value), est.t1, false);
+});
+document.getElementById("rngT1").addEventListener("input", e => {
+  if (est.m) moverPrueba(est.t0, Number(e.target.value), false);
+});
+document.getElementById("btnMin").addEventListener("click", () => {
+  if (!est.m) return;
+  ejesCosto();
+  moverPrueba(est.m.theta0, est.m.theta1, true);
+});
+const camara = eye => {
+  const host = document.getElementById("plot3d");
+  if (typeof Plotly !== "undefined" && host.data) {
+    Plotly.relayout(host, { "scene.camera": { eye } });
+  }
+};
+document.getElementById("btnIso").addEventListener("click", () => camara({ x: 1.55, y: 1.55, z: 1.05 }));
+document.getElementById("btnTop").addEventListener("click", () => camara({ x: 0.01, y: 0.01, z: 2.3 }));
+document.getElementById("btnSide").addEventListener("click", () => camara({ x: 2.2, y: 0.1, z: 0.35 }));
+document.getElementById("btnContours").addEventListener("click", e => {
+  est.contours = !est.contours;
+  e.target.setAttribute("aria-pressed", est.contours);
+  const host = document.getElementById("plot3d");
+  if (typeof Plotly !== "undefined" && host.data) {
+    Plotly.restyle(host, {
+      "contours.z.show": est.contours,
+      "contours.z.project.z": est.contours,
+    }, [0]);
+  }
+});
+
+// Arranque
+iniciarControles();
+actualizar();
+</script>
+</body>
+</html>
