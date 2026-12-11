@@ -1004,7 +1004,9 @@ function iniciarMapa() {
     return;
   }
   try {
-    mapa = L.map("mapa", { zoomControl: true });
+    host.innerHTML = "";
+    mapa = L.map("mapa", { zoomControl: true }).setView([-2.9001, -79.0059], 12);
+
     const capaCalles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "&copy; OpenStreetMap",
       maxZoom: 19,
@@ -1032,7 +1034,9 @@ function iniciarMapa() {
     etiquetasGrupo = L.layerGroup().addTo(mapa);
     construirCapaGeoJSON(PARROQUIAS);
     mapa.fitBounds(BOUNDS_CUENCA, { padding: [15, 15] });
+    pintarMapa();
   } catch (err) {
+    console.error("Error en mapa:", err);
     host.textContent = "No se pudo inicializar el mapa interactivo.";
   }
 }
@@ -1050,13 +1054,14 @@ function construirCapaGeoJSON(geojsonData) {
       capas.set(clave, layer);
 
       const centro = layer.getBounds().getCenter();
-      const etiqueta = L.tooltip({
-        permanent: true,
-        direction: "center",
-        className: "etiqueta-parroquia"
-      })
-      .setContent(f.properties.nombre)
-      .setLatLng(centro);
+      const etiqueta = L.marker(centro, {
+        interactive: false,
+        icon: L.divIcon({
+          className: "",
+          html: `<div class="etiqueta-parroquia" style="transform:translate(-50%,-50%);width:max-content;">${f.properties.nombre}</div>`,
+          iconSize: [0, 0]
+        })
+      });
       etiquetasGrupo.addLayer(etiqueta);
 
       layer.on({
